@@ -47,6 +47,8 @@ a:hover { text-decoration: underline; }
 .top nav a::after { content: ""; position: absolute; left: 0; right: 0; bottom: -4px; height: 1px; background: var(--green); transform: scaleX(0); transform-origin: left; transition: transform .3s ease; }
 .top nav a.on::after { transform: scaleX(1); }
 .progress { position: absolute; left: 0; bottom: -1px; height: 2px; width: 100%; background: var(--green); transform: scaleX(0); transform-origin: left; box-shadow: 0 0 8px #3dfc8480; pointer-events: none; }
+@media (max-width: 960px) { .top nav { gap: 14px; font-size: 12px; } }   /* seven links: tighter on narrow laptops/tablets */
+@media (max-width: 820px) { .top nav { gap: 11px; font-size: 11.5px; } }
 @media (max-width: 720px) { .top nav { display: none; } }
 
 #dots { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
@@ -137,7 +139,7 @@ footer { scroll-snap-align: end; }
 h2 { font: 700 28px/1.2 var(--head); margin: 0 0 28px; display: flex; align-items: baseline; gap: 12px; }
 h2 .cmd { font: 400 14px var(--mono); color: var(--green-dim); font-variant-numeric: tabular-nums; }
 
-/* education + certificates */
+/* education */
 .edu { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 40px; }
 @media (max-width: 720px) { .edu { grid-template-columns: minmax(0, 1fr); } }
 .school h3 { margin: 0; font: 700 22px/1.25 var(--head); }
@@ -148,18 +150,32 @@ h2 .cmd { font: 400 14px var(--mono); color: var(--green-dim); font-variant-nume
 .school .when { font-family: var(--mono); font-size: 13px; color: var(--green-dim); margin-top: 4px; }
 .courses { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .course { font-family: var(--mono); font-size: 13px; padding: 4px 10px; border: 1px solid var(--line); background: var(--surface); }
-.certs { list-style: none; margin: 0; padding: 0; }
-.certs li { padding: 12px 0; border-top: 1px solid var(--line); }
-.certs li:has(a) { padding: 0; }
-.certs a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 12px 8px; margin-inline: -8px; color: var(--text); transition: background .2s, color .2s; }
-.certs a:hover { background: var(--surface); text-decoration: none; }
-.certs a:hover b, .certs a:hover .arrow { color: var(--green); }
-.certs a span { grid-column: 1; }
-.certs .arrow { grid-column: 2; grid-row: 1 / span 2; font-family: var(--mono); font-size: 13px; color: var(--muted); transition: color .2s, transform .2s; }
-.certs a:hover .arrow { transform: translate(2px, -2px); }
-.certs li:last-child { border-bottom: 1px solid var(--line); }
-.certs b { display: block; font-weight: 600; }
-.certs span { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+/* certificates: the one being viewed sits centred, full size and on top; its neighbours tuck in behind it on the
+   left and right, smaller and darker (the script scales/dims each card by its distance from the centre). The track
+   scrolls sideways and snaps card by card; cards overlap through negative margins (--step = centre-to-centre) */
+.cert-deck { position: relative; }
+.cert-track { --cw: min(58%, calc((100svh - var(--top-h) - 240px) * 1600 / 1236)); --peek: 130px; --step: calc(var(--peek) + var(--cw) * .11);
+  display: flex; overflow: hidden; touch-action: pan-y; scrollbar-width: none; padding: 16px 0 20px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(90deg, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+.cert-track::-webkit-scrollbar { display: none; }
+.cert-track::before, .cert-track::after { content: ""; flex: 0 0 calc((100% - var(--cw)) / 2); }   /* let the first and last cards reach the centre */
+.cert-track:focus-visible { outline: none; }
+.cert-card { position: relative; flex: 0 0 var(--cw); display: block; aspect-ratio: 1600 / 1236;
+  border-radius: 10px; overflow: hidden; background: #0b130e; box-shadow: 0 0 0 1px var(--line), 0 16px 40px #000c; transform-origin: 50% 50%;
+  transition: box-shadow .3s; -webkit-tap-highlight-color: transparent; }
+.cert-card + .cert-card { margin-left: calc(var(--step) - var(--cw)); }
+.cert-card img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; user-select: none; }
+.cert-card { cursor: pointer; }
+.cert-card[href].front:hover, .cert-card[href].front:focus-visible { box-shadow: 0 0 0 1px var(--green-dim), 0 0 30px #3dfc8448, 0 22px 50px #000d; outline: none; }
+.cert-open { position: absolute; top: 12px; right: 12px; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%;
+  background: #04140bdd; color: var(--green); border: 1px solid var(--green-dim); font: 16px/1 var(--mono); opacity: 0; scale: .85; transition: opacity .25s, scale .25s; }
+.cert-card[href].front:hover .cert-open, .cert-card[href].front:focus-visible .cert-open { opacity: 1; scale: 1; }
+.cert-ph { display: grid; place-items: center; width: 100%; height: 100%; background: radial-gradient(circle at 50% 40%, #12301d, #0b130e 70%); }
+.cert-ph b { font: 700 64px/1 var(--head); color: var(--green); }
+@media (max-width: 760px) {
+  .cert-track { --cw: min(78%, calc((100svh - var(--top-h) - 220px) * 1600 / 1236)); --peek: 30px;
+    -webkit-mask-image: none; mask-image: none; } }
+
 /* campus photo beside the school name, above the certificates: no frame, every edge fades into the page, toned down so it sits
    behind the text rather than competing with it; it comes up a little on hover */
 .campus { margin: -18px 0 14px; }   /* pulled up level with the "Western University" title */
@@ -198,6 +214,23 @@ h2 .cmd { font: 400 14px var(--mono); color: var(--green-dim); font-variant-nume
 .job { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 24px; padding: 20px 0; border-top: 1px solid var(--line); }
 .job:last-child { border-bottom: 1px solid var(--line); }
 @media (max-width: 600px) { .job { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+/* the viewer */
+html.lb-open { overflow: hidden; }
+.lb { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: #020604f0; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  opacity: 0; transition: opacity .25s; }
+.lb[hidden] { display: none; }
+.lb.on { opacity: 1; }
+.lb figure { margin: 0; display: grid; justify-items: center; gap: 12px; max-width: 92vw; }
+.lb img { display: block; max-width: 92vw; max-height: 80svh; width: auto; height: auto; border-radius: 10px; box-shadow: 0 20px 60px #000c, 0 0 0 1px var(--line); }
+.lb figcaption { color: var(--muted); font: 13px/1.4 var(--mono); text-align: center; padding: 0 12px; }
+.lb button { position: absolute; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 1px solid var(--line);
+  background: #0b130ecc; color: var(--text); font: 26px/1 var(--mono); cursor: pointer; transition: color .2s, border-color .2s; }
+.lb button:hover, .lb button:focus-visible { color: var(--green); border-color: var(--green-dim); outline: none; }
+.lb-x { top: calc(14px + env(safe-area-inset-top, 0px)); right: 14px; }
+.lb-prev, .lb-next { top: 50%; translate: 0 -50%; }
+.lb-prev { left: 14px; } .lb-next { right: 14px; }
+.lb.single .lb-prev, .lb.single .lb-next { display: none; }
+@media (max-width: 760px) { .lb-prev, .lb-next { top: auto; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); translate: none; } .lb img { max-height: 70svh; } }
 .job .when { font-family: var(--mono); font-size: 13px; color: var(--green-dim); padding-top: 3px; }
 .job h3 { margin: 0; font-size: 18px; font-weight: 600; }
 .job .org { color: var(--muted); font-weight: 400; }
@@ -242,29 +275,33 @@ h2 .cmd { font: 400 14px var(--mono); color: var(--green-dim); font-variant-nume
   .acc-chev { grid-column: 3; grid-row: 1 / span 2; }
   .acc-panel p { padding: 0 6px 16px 56px; } }
 
-/* interests */
+/* photo dump: full-bleed, fills the screen; columns sized in the script */
+#photos { padding-block: 24px; }
+.gal-sub { margin: 0 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 380px) { .gal-sub { font-size: 11px; letter-spacing: .1em; } }
+@media (max-width: 340px) { .gal-sub { font-size: 10.5px; letter-spacing: .05em; } }
+.gal { position: relative; height: calc(100vh - var(--top-h) - 96px); height: calc(100svh - var(--top-h) - 96px); overflow: hidden;
+  touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent); mask-image: linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent); }
+.gal.dragging, .gal.dragging .gal-tile { cursor: grabbing; }
+.gal-track { display: flex; gap: 8px; height: 100%; will-change: transform; }
+.gal-col { flex: none; display: flex; flex-direction: column; gap: 8px; }
+.gal-tile { position: relative; display: block; width: 100%; padding: 0; margin: 0; border: 0; border-radius: 10px; overflow: hidden; background: #0b130e;
+  cursor: zoom-in; box-shadow: 0 0 0 1px var(--line); -webkit-tap-highlight-color: transparent; }
+.gal-tile img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: .88; pointer-events: none; transition: opacity .3s, transform .6s ease; }
+.gal-tile:hover img, .gal-tile:focus-visible img { opacity: 1; transform: scale(1.04); }
+.gal-tile:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--green); }
+.gal-label { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 10px 8px; font: 12px/1.35 var(--mono); color: #e8fff0; text-align: left;
+  background: linear-gradient(transparent, #000c); opacity: 0; translate: 0 6px; transition: opacity .25s, translate .25s; pointer-events: none; }
+.gal-tile:hover .gal-label, .gal-tile:focus-visible .gal-label { opacity: 1; translate: 0 0; }
+@media (max-width: 760px) {
+  main > section#photos { padding-block: 32px calc(64px + env(safe-area-inset-bottom, 0px)); }
+  .gal { height: calc(100vh - var(--top-h) - 140px); height: calc(100svh - var(--top-h) - 140px - env(safe-area-inset-bottom, 0px)); } }
+
+/* chips */
 .chips { display: flex; flex-wrap: wrap; gap: 10px; }
 .chip { font-family: var(--mono); font-size: 14px; padding: 8px 14px; border: 1px solid var(--line); background: var(--surface); transition: border-color .2s, color .2s; }
 .chip:hover { border-color: var(--green); color: var(--green); }
-/* interests mind map: "Interests" in the middle, a straight branch out to each interest, and fainter
-   links between neighbouring interests */
-.mindmap { position: relative; height: 520px; touch-action: pan-y; }
-.mm-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.mm-lines path { fill: none; stroke: var(--green-dim); stroke-width: 1.3; opacity: .5; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 1s ease, opacity .3s, stroke .3s, stroke-width .3s; }
-.mm-lines path.ln { stroke-width: 1; opacity: .26; }
-.mm-lines path.on { stroke-dashoffset: 0; }   /* a line draws itself once the interests it joins are built */
-.mm-node { position: absolute; left: 0; top: 0; z-index: 1; width: 118px; height: 118px; padding: 10px; border-radius: 50%; display: grid; place-items: center; text-align: center;
-  font: 12.5px/1.25 var(--mono); border: 1px solid var(--line); background: var(--surface); color: var(--text); cursor: default;
-  user-select: none; -webkit-user-select: none; will-change: translate; transition: opacity .3s, border-color .25s, color .25s, box-shadow .25s, scale .25s; }
-.mm-core { z-index: 2; width: 132px; height: 132px; font: 700 19px/1 var(--head); border-color: var(--green); color: var(--green); background: #0b1a11;
-  box-shadow: 0 0 0 6px #3dfc8412, 0 0 34px #3dfc8433; }
-/* only the centre reacts: hovering (tapping on phones) "Interests" lights up the whole map */
-.mm-core { transition: scale .3s, box-shadow .3s; }
-.mindmap.lit .mm-core { scale: 1.05; box-shadow: 0 0 0 8px #3dfc841c, 0 0 48px #3dfc8466; }
-.mindmap.lit .mm-lines path.br { stroke: var(--green); opacity: .95; stroke-width: 1.8; }
-.mindmap.lit .mm-lines path.ln { opacity: .6; }
-.mindmap.lit .mm-node:not(.mm-core) { border-color: var(--green-dim); }
-@media (max-width: 560px) { .mm-node { width: 96px; height: 96px; padding: 6px; font-size: 11px; } .mm-core { width: 106px; height: 106px; font-size: 15px; } }
 
 
 /* contact: four big logos in a 2×2 grid, no boxes or labels. Email copies, LinkedIn/GitHub open,
@@ -293,7 +330,7 @@ footer { text-align: center; color: var(--muted); font-family: var(--mono); font
 @media (prefers-reduced-motion: reduce) { .replay { display: none; } }
 
 /* interactive surfaces */
-.card, .job, .certs a, .school { position: relative; }
+.card, .job, .school { position: relative; }
 .job .when { transition: color .25s; }
 .job:hover .when { color: var(--green); }
 .job:hover h3 { color: #fff; }
@@ -404,10 +441,11 @@ html.agents-intro .portrait3, html.agents-intro .hero h1, html.agents-intro .cue
     <a class="logo" href="#top"><b>bashar</b>@yousef:~$</a>
     <nav aria-label="Sections">
       <a href="#education">education</a>
+      <a href="#certificates">certificates</a>
       <a href="#projects">projects</a>
       <a href="#experience">experience</a>
       <a href="#leadership">leadership</a>
-      <a href="#interests">interests</a>
+      <a href="#photos">photos</a>
       <a href="#contact">contact</a>
     </nav>
   </div>
@@ -447,38 +485,45 @@ html.agents-intro .portrait3, html.agents-intro .hero h1, html.agents-intro .cue
   </section>
 
   <section id="education">
-    <h2 data-cmd="01 //">Education &amp; certificates</h2>
+    <h2 data-cmd="01 //">Education</h2>
     <div class="edu">
       <div class="school" id="school"></div>
-      <div><figure class="campus"><img src="western-campus.webp" alt="Middlesex College at Western University, framed by trees in bloom" width="440" height="250" decoding="async"></figure>
-        <p class="sub">Certificates</p><ul class="certs" id="certList"></ul></div>
+      <div><figure class="campus"><img src="western-campus.webp" alt="Middlesex College at Western University, framed by trees in bloom" width="440" height="250" decoding="async"></figure></div>
+    </div>
+  </section>
+
+  <section id="certificates">
+    <h2 data-cmd="02 //">Certificates</h2>
+    <div class="cert-deck" id="certDeck">
+      <div class="cert-track" id="certTrack" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Certificates, swipe or use the arrow keys"></div>
     </div>
   </section>
 
   <section id="projects">
-    <h2 data-cmd="02 //">Projects</h2>
+    <h2 data-cmd="03 //">Projects</h2>
     <div class="projects" id="projectList"></div>
   </section>
 
   <section id="experience">
-    <h2 data-cmd="03 //">Experience</h2>
+    <h2 data-cmd="04 //">Experience</h2>
     <div id="expList"></div>
   </section>
 
   <section id="leadership">
-    <h2 data-cmd="04 //">Leadership &amp; volunteering</h2>
+    <h2 data-cmd="05 //">Leadership &amp; volunteering</h2>
     <p class="sub">Leadership</p>
     <div class="acc" id="leadList"></div>
     <p class="sub acc-gap">Volunteering</p>
     <div class="acc" id="volList"></div>
   </section>
 
-  <section id="interests" aria-label="Interests">
-    <div class="mindmap" id="mindmap" role="list" aria-label="Interests"><svg class="mm-lines" aria-hidden="true"></svg></div>
+  <section id="photos" aria-label="Photos">
+    <p class="sub gal-sub">Photos · tap to open · swipe to browse</p>
+    <div class="gal" id="gallery"><div class="gal-track"></div></div>
   </section>
 
   <section id="contact">
-    <h2 data-cmd="05 //">Contact</h2>
+    <h2 data-cmd="06 //">Contact</h2>
     <div class="contact-grid">
       <div class="lwt-box" id="lwtBox"></div>
       <div class="contact" id="contactList"></div>
@@ -512,9 +557,13 @@ const DATA = {
       "IBM Mainframe", "Linear Algebra", "Calculus I", "Discrete Math", "Applied Logic for CS", "Statistics", "Data Science"
     ]
   },
+  // one page each in the swipeable Certificates section. img = preview picture (optional: without it the page
+  // shows a placeholder tile), href = the certificate file
   certificates: [
-    { name: "Introduction to Software Engineering", issuer: "IBM · Coursera", href: "Coursera%20FTZT7RPNWKG1.pdf" },
-    { name: "Git and GitHub", issuer: "IBM · Coursera", href: "Coursera%206WWNM9BTHOSC.pdf" }
+    { name: "IBM Z Xplore – Advanced", issuer: "IBM", date: "Dec. 2026", href: "https://www.credly.com/badges/e4cd12a2-0fb1-4dcf-96aa-1c8689f00bce/public_url", img: "cert-ibm-z-xplore-advanced.webp" },
+    { name: "IBM Z Xplore – Concepts", issuer: "IBM", date: "Nov. 2026", href: "https://www.credly.com/badges/017afa60-2b4e-4a1c-b5e7-73224cb335b5/public_url", img: "cert-ibm-z-xplore-concepts.webp" },
+    { name: "Introduction to Software Engineering", issuer: "IBM · Coursera", date: "Aug. 2025", href: "https://www.coursera.org/account/accomplishments/verify/FTZT7RPNWKG1", img: "cert-ibm-software-engineering.webp" },
+    { name: "Getting Started with Git and GitHub", issuer: "IBM · Coursera", date: "Aug. 2025", href: "https://www.coursera.org/account/accomplishments/verify/6WWNM9BTHOSC", img: "cert-ibm-git-github.webp" }
   ],
   projects: [
     {
@@ -597,7 +646,21 @@ const DATA = {
       text: "Volunteered as a teaching assistant, mentoring 18 students in Python and Scratch. Led small-group debugging sessions, teaching students to break problems into steps and work through errors on their own, and helped them turn their ideas into working projects."
     }
   ],
-  interests: ["Networking", "Cybersecurity", "Mobile development", "Databases", "Artificial intelligence", "Software development", "Business", "Management"],
+  // the photo dump (where the interests mind map used to be). label = what the viewer shows under the photo
+  photos: [
+    { src: "qimam-fellowship.webp", label: "Qimam Fellowship · Summer 2026", w: 1235, h: 1400 },
+    { src: "jcc-team-steps.webp", label: "Jordanian Cultural Club executive team · 2025–26", w: 1206, h: 850 },
+    { src: "wcs-exec-team.webp", label: "Western Cyber Society executive team · 2026–27", w: 1280, h: 883 },
+    { src: "wcs-vp-finance-talk.webp", label: "Presenting the finance portfolio as WCS VP Finance", w: 1200, h: 900 },
+    { src: "london-cyber-hive-talk.webp", label: "Speaking at the London Cyber Hive event", w: 1054, h: 1394 },
+    { src: "jcc-event-night.webp", label: "JCC night event · 2026–27", w: 1380, h: 1000 },
+    { src: "wcs-canadian-tech-summit-team.webp", label: "With the team at the Canadian Tech Summit · WCS", w: 1101, h: 588 },
+    { src: "jcc-vp-events-portrait.webp", label: "VP of Events · Jordanian Cultural Club", w: 1206, h: 899 },
+    { src: "deloitte-team.webp", label: "Deloitte team dinner · Summer 2025 internship", w: 1870, h: 880 },
+    { src: "wcs-canadian-tech-summit.webp", label: "Project showcase at the Canadian Tech Summit", w: 1125, h: 1120 },
+    { src: "wcs-exec-dinner.webp", label: "WCS executive team dinner · 2025–26", w: 1200, h: 1050 },
+    { src: "jcc-flex.webp", label: "JCC hoodie day", w: 654, h: 629 }
+  ],
   // the big "Let's work together" block in the contact section
   cta: {
     title: "Let's work together",
@@ -636,9 +699,103 @@ $("#school").innerHTML = `<h3 class="school-name">${ed.logo ? `<img src="${esc(e
   <div class="when">${esc(ed.when)}</div>
   <p class="sub" style="margin-top:22px">Relevant courses</p>
   <div class="courses">${ed.courses.map(c => `<span class="course">${esc(c)}</span>`).join("")}</div>`;
-$("#certList").innerHTML = DATA.certificates.map(c => c.href
-  ? `<li><a href="${esc(c.href)}" target="_blank" rel="noopener"><b>${esc(c.name)}</b><span>${esc(c.issuer)} · view certificate</span><span class="arrow" aria-hidden="true">↗</span></a></li>`
-  : `<li><b>${esc(c.name)}</b><span>${esc(c.issuer)}</span></li>`).join("");
+// certificates: just the certificates. The one being viewed sits centred, full size and on top; the previous and
+// next tuck in behind it, smaller and darker (scaled, dimmed and stacked continuously as you swipe). Clicking the front one opens its file;
+// clicking the peeking one brings it to the front. One certificate per gesture: a trackpad swipe moves exactly one
+// (its momentum is swallowed), a finger swipe follows the finger and settles on the next one, ←/→ step one; every
+// move is the same slow eased glide (the track never scrolls natively)
+(() => {
+  const track = $("#certTrack"), C = DATA.certificates, n = C.length;
+  const initials = s => s.split(/[\s·]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase();
+  track.innerHTML = C.map((c, i) => {
+    const pic = c.img ? `<img src="${esc(c.img)}" alt="" width="1600" height="1236" loading="${i < 2 ? "eager" : "lazy"}" decoding="async" draggable="false">`
+      : `<span class="cert-ph" aria-hidden="true"><b>${esc(initials(c.issuer))}</b></span>`;
+    return `<a class="cert-card" data-i="${i}" ${c.href ? `data-href="${esc(c.href)}"` : ""} aria-label="${esc(c.name)}, ${esc(c.issuer)}${c.date ? ", " + esc(c.date) : ""} (opens the certificate)">` +
+      `${pic}<span class="cert-open" aria-hidden="true">↗</span></a>`; }).join("");
+  const cards = [...track.children];
+  const step = () => cards.length > 1 ? cards[1].offsetLeft - cards[0].offsetLeft : track.clientWidth;
+  const page = () => Math.max(0, Math.min(n - 1, Math.round(track.scrollLeft / step())));
+  let cur = 0, anim = 0;
+  const GLIDE = 620;                                                          // ms per certificate
+  const ease = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+  const go = i => {
+    cur = Math.max(0, Math.min(n - 1, i));
+    const from = track.scrollLeft, to = cur * step(), t0 = performance.now(), dur = GLIDE * Math.min(1.4, Math.max(.45, Math.abs(to - from) / step()));
+    cancelAnimationFrame(anim);
+    if (Math.abs(to - from) < 1) { track.scrollLeft = to; paint(); return; }
+    paint();                                                                  // the leaving card stops being a link right away
+    (function tick(t) { const k = Math.min(1, (t - t0) / dur); track.scrollLeft = from + (to - from) * ease(k); if (k < 1) anim = requestAnimationFrame(tick); })(t0);
+  };
+  const paint = () => {
+    const pos = track.scrollLeft / step(), k = page();
+    cards.forEach((c, i) => {
+      const dd = Math.abs(i - pos), d = Math.min(1, dd);
+      const sc = 1 - .22 * d - .14 * Math.max(0, Math.min(1, dd - 1));        // front full size, neighbours ~78%, the rest smaller
+      c.style.transform = `scale(${sc.toFixed(4)})`;
+      c.style.filter = d > .01 ? `brightness(${(1 - .4 * d).toFixed(3)}) saturate(${(1 - .3 * d).toFixed(3)})` : "";
+      const op = Math.max(0, Math.min(1, 2 - dd));
+      c.style.opacity = op.toFixed(3);                                              // only the two neighbours show beside the front
+      c.style.visibility = op < .02 ? "hidden" : "";                                // and faded-out cards can't be clicked
+      c.style.zIndex = String(100 - Math.round(dd * 10));                          // the front overlaps both sides
+      c.classList.toggle("front", i === k);
+      c.tabIndex = i === k ? 0 : -1;
+      // only the certificate settled in the centre is a link; the others just glide forward when clicked
+      const live = i === k && i === cur && Math.abs(pos - i) < .02 && c.dataset.href;
+      if (live && !c.hasAttribute("href")) { c.href = c.dataset.href; c.target = "_blank"; c.rel = "noopener"; }
+      else if (!live && c.hasAttribute("href")) { c.removeAttribute("href"); c.removeAttribute("target"); }
+    });
+  };
+  track.addEventListener("click", e => {
+    const c = e.target.closest(".cert-card"); if (!c) return;
+    if (!c.hasAttribute("href") || moved) { e.preventDefault(); if (!moved) go(+c.dataset.i); }   // not the settled centre one: bring it forward
+  });
+  track.addEventListener("keydown", e => {
+    if (e.key === "ArrowRight") { e.preventDefault(); go(cur + 1); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); go(cur - 1); }
+  });
+  // trackpad / sideways wheel: the first push of a gesture moves one certificate, the rest of that gesture and its
+  // momentum tail are swallowed (the lock stretches while events keep arriving less than 220ms apart)
+  let wLock = 0, wLast = 0;
+  track.addEventListener("wheel", e => {
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;                    // vertical: the page handles it
+    e.preventDefault();
+    const now = performance.now(), gap = now - wLast; wLast = now;
+    if (now < wLock) { if (gap < 220) wLock = Math.max(wLock, now + 220); return; }
+    if (Math.abs(e.deltaX) < 3) return;
+    go(cur + Math.sign(e.deltaX)); wLock = now + GLIDE + 80;
+  }, { passive: false });
+  // finger swipe: the cards follow the finger (at most one certificate either way), then settle on the next one
+  let tx = null, moved = false;
+  track.addEventListener("touchstart", e => {
+    if (e.touches.length !== 1) { tx = null; return; }
+    cancelAnimationFrame(anim); moved = false;
+    tx = { x: e.touches[0].clientX, y: e.touches[0].clientY, sl: track.scrollLeft, t: performance.now(), dir: 0, dx: 0 };
+  }, { passive: true });
+  track.addEventListener("touchmove", e => {
+    if (!tx) return;
+    const dx = e.touches[0].clientX - tx.x, dy = e.touches[0].clientY - tx.y;
+    if (!tx.dir) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; tx.dir = Math.abs(dx) > Math.abs(dy) ? 1 : 2; }
+    if (tx.dir !== 1) return;                                                // vertical: let the page scroll
+    if (e.cancelable) e.preventDefault();
+    moved = true; tx.dx = dx;
+    const s = step(), base = cur * s;
+    track.scrollLeft = Math.max(Math.max(0, base - s), Math.min(Math.min((n - 1) * s, base + s), tx.sl - dx));
+  }, { passive: false });
+  track.addEventListener("touchend", () => {
+    if (!tx) return;
+    if (tx.dir === 1) {
+      const dx = tx.dx, v = dx / Math.max(1, performance.now() - tx.t);   // px per ms
+      go(Math.abs(dx) > step() * .2 || Math.abs(v) > .35 ? cur - Math.sign(dx) : cur);
+      setTimeout(() => { moved = false; }, 50);
+    }
+    tx = null;
+  });
+  track.addEventListener("touchcancel", () => { if (tx && tx.dir === 1) go(cur); tx = null; });
+  let raf = 0;
+  track.addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(); }); }, { passive: true });
+  addEventListener("resize", () => { cancelAnimationFrame(anim); track.scrollLeft = cur * step(); paint(); });
+  paint();
+})();
 
 $("#projectList").innerHTML = DATA.projects.map(p => `
   <article class="card ${p.featured ? "featured" : ""}">
@@ -697,6 +854,127 @@ document.querySelectorAll(".acc-tab").forEach(t => t.addEventListener("click", (
     sm.resume();
   })();
 }));
+
+// photo viewer: tap a photo in the photo dump to see it large; arrows / swipe / ←→ step through the photos, Esc or a tap outside closes
+(() => {
+  const root = document.documentElement, lb = document.createElement("div");
+  lb.className = "lb"; lb.hidden = true;
+  lb.setAttribute("role", "dialog"); lb.setAttribute("aria-modal", "true"); lb.setAttribute("aria-label", "Photo viewer");
+  lb.innerHTML = '<figure><figcaption></figcaption></figure>' +
+    '<button class="lb-prev" type="button" aria-label="Previous photo">&#8249;</button><button class="lb-next" type="button" aria-label="Next photo">&#8250;</button>' +
+    '<button class="lb-x" type="button" aria-label="Close">&times;</button>';
+  document.body.appendChild(lb);
+  const fig = lb.querySelector("figure"), cap = lb.querySelector("figcaption");
+  let set = [], k = 0, from = null, img = null;   // set: [{ src, label }]
+  const show = () => {
+    if (!img) { img = document.createElement("img"); fig.prepend(img); }
+    img.src = set[k].src; img.alt = set[k].label; cap.textContent = set[k].label + (set.length > 1 ? `  ·  ${k + 1} / ${set.length}` : "");
+  };
+  const open = (list, i, el) => {
+    from = el; set = list; k = i;
+    lb.classList.toggle("single", set.length < 2); show();
+    lb.hidden = false; root.classList.add("lb-open");
+    requestAnimationFrame(() => lb.classList.add("on")); lb.querySelector(".lb-x").focus({ preventScroll: true });
+  };
+  window.__viewer = { open };
+  const close = () => {
+    if (lb.hidden) return;
+    lb.classList.remove("on"); root.classList.remove("lb-open");
+    setTimeout(() => { if (!lb.classList.contains("on")) { lb.hidden = true; if (img) { img.remove(); img = null; } } }, 260);
+    if (from) from.focus({ preventScroll: true });
+  };
+  const step = d => { k = (k + d + set.length) % set.length; show(); };
+  lb.addEventListener("click", e => {
+    if (e.target.closest(".lb-prev")) step(-1); else if (e.target.closest(".lb-next")) step(1); else if (!e.target.closest("figure img")) close();
+  });
+  addEventListener("keydown", e => {
+    if (lb.hidden) return;
+    if (e.key === "Escape") close(); else if (e.key === "ArrowLeft") step(-1); else if (e.key === "ArrowRight") step(1);
+  });
+  let sx = null;
+  lb.addEventListener("touchstart", e => { sx = e.touches[0].clientX; }, { passive: true });
+  lb.addEventListener("touchend", e => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 50 && set.length > 1) step(dx < 0 ? 1 : -1); });
+})();
+
+// photo dump: every photo packed into columns like a puzzle (nothing cropped: each column is exactly as wide as it
+// needs to be for its photos to fill the height), drifting slowly right to left in an endless loop. Drag, swipe or
+// scroll sideways to fling through faster; hovering slows it down; tap a photo to open it large with its label
+(() => {
+  const gal = $("#gallery"); if (!gal) return;
+  const track = gal.querySelector(".gal-track"), PH = DATA.photos, GAP = 8, SPEED = 26;   // px per second
+  let H = 0, VW = 0, W1 = 0, off = 0, v = 0, visible = false, hover = false, drag = null, suppress = false;
+  const colW = c => (H - GAP * (c.length - 1)) / c.reduce((t, k) => t + PH[k].h / PH[k].w, 0);
+  const layout = () => {
+    gal.style.marginLeft = "0px";
+    const vw = document.documentElement.clientWidth;
+    gal.style.width = vw + "px"; gal.style.marginLeft = -gal.getBoundingClientRect().left + "px";   // full bleed
+    const h = gal.clientHeight;
+    if (h === H && vw === VW && W1) return;
+    const was = W1 ? off / W1 : 0; H = h; VW = vw;
+    const cols = []; let col = [];
+    PH.forEach((p, k) => {                       // greedy: add photos to a column until it is narrow enough
+      col.push(k);
+      if (colW(col) <= H * (cols.length % 3 === 1 ? .5 : .68) || col.length === 3) { cols.push(col); col = []; }
+    });
+    if (col.length) cols.push(col);
+    const html = cols.map(c => { const w = colW(c); return `<div class="gal-col" style="width:${w.toFixed(1)}px">` + c.map(k => { const p = PH[k];
+      return `<button class="gal-tile" type="button" data-i="${k}" aria-label="View photo: ${esc(p.label)}" style="height:${(w * p.h / p.w).toFixed(1)}px">` +
+        `<img src="${esc(p.src)}" alt="${esc(p.label)}" width="${p.w}" height="${p.h}" loading="lazy" decoding="async" draggable="false"><span class="gal-label">${esc(p.label)}</span></button>`; }).join("") + "</div>"; }).join("");
+    track.innerHTML = html + html.replace(/<button /g, '<button tabindex="-1" aria-hidden="true" ');   // second copy for the seamless loop
+    W1 = track.children[cols.length].offsetLeft - track.children[0].offsetLeft;
+    off = was * W1;
+  };
+  layout();
+  let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(layout, 150); });
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(gal);
+
+  let last = performance.now();
+  (function tick(t) {
+    const dt = Math.min(.05, (t - last) / 1000); last = t;
+    if (visible && !document.hidden && W1) {
+      if (!drag || !drag.moved) {
+        const auto = reduced ? 0 : SPEED * (hover ? .25 : 1);
+        v += (auto - v) * Math.min(1, dt * 1.4);     // a fling eases back into the slow drift
+        off += v * dt;
+      }
+      off = ((off % W1) + W1) % W1;
+      track.style.transform = `translate3d(${(-off).toFixed(2)}px,0,0)`;
+    }
+    requestAnimationFrame(tick);
+  })(last);
+
+  // drag / swipe sideways (vertical swipes still scroll the page: touch-action is pan-y)
+  gal.addEventListener("pointerdown", e => { if (e.button) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, off, lx: e.clientX, lt: performance.now(), vx: 0, moved: false }; });
+  addEventListener("pointermove", e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x;
+    if (!drag.moved && Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(e.clientY - drag.y)) {
+      drag.moved = true; drag.off = off + dx; gal.classList.add("dragging");
+      try { gal.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+    if (!drag.moved) return;
+    off = drag.off - dx;
+    const now = performance.now(), ms = Math.max(1, now - drag.lt);
+    drag.vx = drag.vx * .5 + (-(e.clientX - drag.lx) / ms * 1000) * .5; drag.lx = e.clientX; drag.lt = now;
+  });
+  const end = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (drag.moved) {
+      const still = performance.now() - drag.lt;                 // held still before letting go: no fling
+      v = still > 90 ? 0 : Math.max(-2600, Math.min(2600, drag.vx * Math.max(0, 1 - still / 90)));
+      suppress = true; setTimeout(() => { suppress = false; }, 60);
+    }
+    gal.classList.remove("dragging"); drag = null;
+  };
+  addEventListener("pointerup", end); addEventListener("pointercancel", end);
+  gal.addEventListener("wheel", e => { if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { e.preventDefault(); off += e.deltaX; v = 0; } }, { passive: false });
+  gal.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") hover = true; });
+  gal.addEventListener("pointerleave", () => { hover = false; });
+  track.addEventListener("click", e => {
+    const b = e.target.closest(".gal-tile"); if (!b || suppress) return;
+    window.__viewer.open(PH.map(p => ({ src: p.src, label: p.label })), +b.dataset.i, b);
+  });
+})();
 
 // contact tiles: logos drawn as inline SVG (crisp at any size, nothing extra to upload)
 const ICONS = {
@@ -826,6 +1104,7 @@ const decode = el => {
   const padTop = () => parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
   let lockUntil = 0, lastWheel = 0;
   addEventListener("wheel", e => {
+    if (document.documentElement.classList.contains("lb-open")) { e.preventDefault(); return; }   // photo viewer open
     if (e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;           // pinch-zoom or sideways
     const dir = Math.sign(e.deltaY);
     const now = performance.now(), gap = now - lastWheel; lastWheel = now;
@@ -845,69 +1124,6 @@ const decode = el => {
     scrollTo({ top: Math.max(0, target), behavior: reduced ? "auto" : "smooth" });
     lockUntil = now + 700;
   }, { passive: false });
-})();
-
-/* interests mind map. Each interest hangs off "Interests" on a curved branch, with fainter links between
-   neighbours, all straight lines. The circles drift gently on their own; only "Interests" reacts: hovering
-   it (tapping on phones) lights up the whole map. The animation only runs while the section is on screen */
-(() => {
-  const box = $("#mindmap"); if (!box) return;
-  const svg = box.querySelector(".mm-lines");
-  box.insertAdjacentHTML("beforeend", `<span class="mm-node mm-core" role="listitem">Interests</span>` +
-    DATA.interests.map(t => `<span class="mm-node" role="listitem">${esc(t)}</span>`).join(""));
-  const core = box.querySelector(".mm-core"), nodes = [...box.querySelectorAll(".mm-node:not(.mm-core)")], n = nodes.length;
-  const ties = n > 2 ? nodes.map((_, i) => [i, (i + 1) % n]) : [];        // neighbours around the map
-  svg.innerHTML = nodes.map(() => '<path class="br" pathLength="1"/>').join("") + ties.map(() => '<path class="ln" pathLength="1"/>').join("");
-  const branches = [...svg.querySelectorAll(".br")], links = [...svg.querySelectorAll(".ln")];
-  const fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
-  const wob = nodes.map(() => [Math.random() * 6.28, Math.random() * 6.28, .35 + Math.random() * .3, .3 + Math.random() * .3]);
-  let W = 0, H = 0, base = [], size = [];
-  const layout = () => {
-    W = box.clientWidth; H = box.clientHeight;
-    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    const small = W < 560, edge = small ? 4 : 24;
-    size = nodes.map(nd => [nd.offsetWidth, nd.offsetHeight]);
-    let spots;
-    if (small) {
-      // phones are narrow: two branches, interests stacked down each side, rows kept clear of the centre
-      const col = k => Array.from({ length: k }, (_, j) => { let y = k === 1 ? .3 : .07 + j * .86 / (k - 1);
-        if (Math.abs(y - .5) < .17) y = y < .5 || (y === .5 && j % 2 === 0) ? .33 : .67; return y; });
-      const right = Math.ceil(n / 2), rY = col(right), lY = col(n - right).reverse();
-      spots = nodes.map((_, i) => i < right ? [W * .78, H * rY[i]] : [W * .22, H * lY[i - right]]);
-    } else {
-      const rx = Math.min(W * .37, 340), ry = H * .36;
-      spots = nodes.map((_, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [W / 2 + rx * Math.cos(a), H / 2 + ry * Math.sin(a)]; });
-    }
-    base = spots.map(([x, y], i) => { const [w, h] = size[i];
-      return [Math.min(W - edge - w / 2, Math.max(edge + w / 2, x)), Math.min(H - edge - h / 2, Math.max(edge + h / 2, y))]; });
-  };
-  if (fine) { core.addEventListener("pointerenter", () => box.classList.add("lit")); core.addEventListener("pointerleave", () => box.classList.remove("lit")); }
-  else core.addEventListener("click", () => box.classList.toggle("lit"));
-  const line = (x1, y1, x2, y2) => `M${x1.toFixed(1)} ${y1.toFixed(1)} L${x2.toFixed(1)} ${y2.toFixed(1)}`;
-  const place = tn => {
-    const t = tn / 1000, still = reduced, cx = W / 2 + (still ? 0 : 3 * Math.sin(t * .5)), cy = H / 2 + (still ? 0 : 3 * Math.cos(t * .4));
-    core.style.translate = `${(cx - core.offsetWidth / 2).toFixed(1)}px ${(cy - core.offsetHeight / 2).toFixed(1)}px`;   // `translate`, not `transform`: the hover zoom then stays centred
-    const amp = W < 560 ? 4 : 7;
-    const pos = nodes.map((nd, i) => {
-      const [p1, p2, w1, w2] = wob[i];
-      const x = base[i][0] + (still ? 0 : amp * Math.sin(t * w1 + p1)), y = base[i][1] + (still ? 0 : amp * Math.cos(t * w2 + p2));
-      nd.style.translate = `${(x - size[i][0] / 2).toFixed(1)}px ${(y - size[i][1] / 2).toFixed(1)}px`;
-      branches[i].setAttribute("d", line(cx, cy, x, y));
-      if (!branches[i].classList.contains("on") && nd.classList.contains("built")) branches[i].classList.add("on");
-      return [x, y];
-    });
-    ties.forEach(([a, b], k) => {
-      const [x1, y1] = pos[a], [x2, y2] = pos[b];
-      links[k].setAttribute("d", line(x1, y1, x2, y2));
-      if (!links[k].classList.contains("on") && nodes[a].classList.contains("built") && nodes[b].classList.contains("built")) links[k].classList.add("on");
-    });
-  };
-  layout(); place(0);
-  addEventListener("resize", () => { layout(); place(performance.now()); });
-  if (document.fonts) document.fonts.ready.then(() => { layout(); place(performance.now()); });
-  let seen = false;
-  new IntersectionObserver(([e]) => { seen = e.isIntersecting; }, { rootMargin: "120px 0px" }).observe(box);
-  (function loop(tn) { if (seen && !document.hidden) place(tn); requestAnimationFrame(loop); })(performance.now());
 })();
 
 /* phones and tablets: extra stopping points inside long sections, so reel snapping can never hide
@@ -1273,18 +1489,18 @@ const decode = el => {
     ["#about .prompt", "type"], ["#about .typed", "box"], ["#about .bio", "type"], ["#about .btn", "type"],
     ["main .sub", "type"],
     [".school-name", "type"], [".school .deg", "type"], [".school .when", "type"], [".course", "type"],
-    [".certs li", "type"],
+    [".cert-deck", "box"],
     [".card", "box"], [".card .meta", "type"], [".card h3", "type"], [".card > p", "type"], [".card ul", "type"], [".tag", "type"], [".card .link", "type"], ["main .sample", "type"],
     [".job", "box"], [".job .when", "type"], [".job h3", "type"], [".job ul", "type"],
     [".acc-item", "box"], [".acc-title", "type"], [".acc-tab .org", "type"], [".acc-tab .when", "type"],
-    [".chip", "type"], ["#mindmap .mm-node", "type"],
+    [".chip", "type"],
     [".lwt", "type"], [".lwt-sub", "type"],
     [".ct-ico", "img"],
     ["main img", "img"], ["main video", "img"]
   ];
   const T = new Map();
   SPEC.forEach(([sel, mode]) => document.querySelectorAll(sel).forEach(el => {
-    if (T.has(el) || el.closest(".hero") || !el.getClientRects().length) return;
+    if (T.has(el) || el.closest(".hero, .pics, .acc-panel, .gal, .cert-track") || !el.getClientRects().length) return;   // photo strips show as they are
     T.set(el, { el, mode, state: 0, seen: 0, parent: null });   // state: 0 waiting · 1 queued · 2 building · 3 showing · 4 done
   }));
   const list = [...T.values()].sort((a, b) => a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
