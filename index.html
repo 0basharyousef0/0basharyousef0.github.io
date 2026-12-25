@@ -96,8 +96,8 @@ html.has-desk .hero h1 { display: block; font-family: var(--mono); font-weight: 
 html.has-desk .theme-sw { top: 0; left: calc(50% - 50vw); width: 0; height: 0; }
 html.has-desk .ios-switch { position: absolute; left: 0; top: 0; width: 48px; height: 60px; background: none !important; box-shadow: none; border-radius: 24px; touch-action: none; transition: none !important; -webkit-tap-highlight-color: transparent; }
 html.has-desk .ios-switch .knob { display: none; }
-html.has-desk .hero .cue { left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); translate: -50% 0; padding: 8px 16px 10px; color: var(--text); background: color-mix(in srgb, var(--bg) 78%, transparent); border: 1px solid var(--line); border-radius: 14px; }
-@media (min-aspect-ratio: 1) { html.has-desk .hero .cue { flex-direction: row; gap: 10px; padding: 7px 14px; bottom: 10px; } }   /* slim, so the keyboard stays in view */
+html.has-desk .hero .cue { bottom: env(safe-area-inset-bottom, 0px); color: var(--text); }
+@media (min-aspect-ratio: 1) { html.has-desk .hero .cue { height: 46px; padding-bottom: 9px; } }   /* short, so the keyboard stays in view */
 html.has-desk .hero .tilt-ask { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); background: var(--bg); }
 main, footer { position: relative; z-index: 1; }
 main { max-width: 960px; margin: 0 auto; padding-inline: 16px; padding-block: 0 64px; }
@@ -113,10 +113,12 @@ footer { scroll-snap-align: end; }
 .hero h1, .cue { animation: heroIn .8s cubic-bezier(.2,.7,.2,1) both; }
 .hero h1 { animation-delay: .25s; }
 @keyframes heroIn { from { opacity: 0; translate: 0 14px; } }
-.cue { position: absolute; left: 50%; bottom: 28px; translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 6px; font-family: var(--mono); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); transition: opacity .4s, color .2s; animation-delay: .9s !important; }
+/* scroll prompt: a thin arrow that drifts down and fades. The link around it is wider than it looks, so it is easy to tap */
+.cue { position: absolute; left: 50%; bottom: 12px; translate: -50% 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; width: 88px; height: 64px; padding-bottom: 16px; color: var(--muted); transition: opacity .4s, color .2s; animation-delay: .9s !important; }
 .cue:hover { color: var(--green); text-decoration: none; }
-.cue i { width: 10px; height: 10px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; rotate: 45deg; animation: nudge 1.8s ease-in-out infinite; }
-@keyframes nudge { 50% { translate: 0 5px; } }
+.cue i { width: 9px; height: 9px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg; animation: cueRun 2s ease-in-out infinite; }
+@keyframes cueRun { 0% { translate: 0 -4px; opacity: 0; } 35%, 60% { opacity: 1; } 100% { translate: 0 4px; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cue i { animation: none; } }
 .scrolled .cue { opacity: 0; pointer-events: none; }
 .hero::before { content: ""; position: absolute; inset: 0 -16px; z-index: -1; pointer-events: none;
   background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
@@ -505,7 +507,7 @@ try { if (localStorage.getItem("bos-theme") === "light") document.documentElemen
     <h1 aria-label="Bashar Yousef"><span class="bin" data-text="Bashar" aria-hidden="true">Bashar</span> <span class="bin last" data-text="Yousef" aria-hidden="true">Yousef</span></h1>
     <button class="deploy" id="deploy" type="button" aria-label="Deploy agents? Yes" hidden></button>
     <button class="tilt-ask" id="tiltAsk" type="button" hidden>tap here, then tilt your phone</button>
-    <a class="cue" href="#about" aria-label="Scroll to the next section">scroll<i></i></a>
+    <a class="cue" href="#about" aria-label="Scroll to the next section"><i></i></a>
   </section>
 
   <section id="about" class="about">
