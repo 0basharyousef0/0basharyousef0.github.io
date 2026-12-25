@@ -299,7 +299,7 @@ function start() {
   const loop = t => {
     if (lost) return;
     requestAnimationFrame(loop);
-    const ms = t - last; last = t;
+    const ms = Math.max(0, t - last); last = t;
     if (document.hidden || root.classList.contains("lb-open") || (desk() && scrollY < innerHeight * .5)) return;
     // struggling device: draw at a lower resolution
     if (ms < 250) { slow = Math.max(0, slow + (ms > 24 ? 1 : -1)); if (slow > 50 && quality > .8) { quality = Math.max(.75, quality * .75); slow = 0; size(); } }

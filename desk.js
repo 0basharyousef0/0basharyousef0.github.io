@@ -209,14 +209,11 @@ function start() {
   }
 
   /* ---------- the room: wall, window, shelf ---------- */
-  const wallM = std("#2c4a3c", "#f1f5ef", { roughness: 1 }), frameM = std("#1d2f27", "#ffffff"), WZ = -3.2;
+  const wallM = std("#2c4a3c", "#f1f5ef", { roughness: 1 }), WZ = -3.2;
   const WIN = { l: -3.5, r: 3.7, b: .55, t: 3.75 }, room = new Group(); scene.add(room);
   { const w = WIN.r - WIN.l, cx = (WIN.l + WIN.r) / 2, D = .16;
     const box = (l, r, b, t, m, z = WZ, d = D) => add(new BoxGeometry(r - l, t - b, d), m, (l + r) / 2, (b + t) / 2, z, room);
     box(-16, WIN.l, -5, 14, wallM); box(WIN.r, 16, -5, 14, wallM); box(WIN.l, WIN.r, -5, WIN.b, wallM); box(WIN.l, WIN.r, WIN.t, 14, wallM);
-    box(WIN.l - .1, WIN.r + .1, WIN.t - .04, WIN.t + .1, frameM, WZ + .06, .2); box(WIN.l - .2, WIN.r + .2, WIN.b - .1, WIN.b + .04, frameM, WZ + .16, .42);
-    box(WIN.l - .1, WIN.l + .04, WIN.b, WIN.t, frameM, WZ + .06, .2); box(WIN.r - .04, WIN.r + .1, WIN.b, WIN.t, frameM, WZ + .06, .2);
-    [1 / 3, 2 / 3].forEach(k => box(WIN.l + w * k - .035, WIN.l + w * k + .035, WIN.b, WIN.t, frameM, WZ, .1));
     /* water on the glass. Every bead is a tiny lens: it shows the city behind it upside down (`behind` is a small picture of the
        view outside, redrawn as you move). Still beads swell and dry; heavier drops run down in fits and starts, wipe the
        beads in their way and leave a wet track with droplets in it */
@@ -279,11 +276,68 @@ function start() {
     for (let bx = x - .85; bx < x + .75;) { const w = .09 + rnd() * .09, h = .5 + rnd() * .28; if (rnd() < .86) { const m = shelfBooks[Math.floor(rnd() * 6)], o = add(bookCase(h, w * .94, .34), m, bx, y + .035 + h / 2, WZ + .35, room), g = add(bookPages(h, w * .94, .34), pageM, 0, 0, 0, o); o.rotation.z = -Math.PI / 2; g.castShadow = false; } bx += w; } });
 
   /* ---------- middle: the desk and what's on it ---------- */
-  const woodTex = (() => { const c = document.createElement("canvas"); c.width = 1024; c.height = 512; const g = c.getContext("2d"); g.fillStyle = "#d8d8d8"; g.fillRect(0, 0, 1024, 512);
-    for (let i = 0; i < 260; i++) { const y = rnd() * 512, a = 2 + rnd() * 7, f = .004 + rnd() * .006, o = rnd() * 9; g.strokeStyle = `rgba(${rnd() < .5 ? "70,70,70" : "255,255,255"},${.05 + rnd() * .13})`; g.lineWidth = .6 + rnd() * 2.4; g.beginPath(); for (let x = 0; x <= 1024; x += 32) g.lineTo(x, y + Math.sin(x * f + o) * a); g.stroke(); }
-    g.fillStyle = "rgba(0,0,0,.35)"; [170, 341].forEach(y => g.fillRect(0, y, 1024, 2));
-    const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t; })();
-  const desk = add(new RoundedBoxGeometry(13, .16, 1, 3, .03), std("#7a4e2c", "#d9ae7c", { map: woodTex, roughness: .55 }), 0, -.08, 0);
+  /* the desk top: solid boards joined side by side. Each board is "sawn" from its own log: rings measured from the heart of the tree, so where the cut
+     runs close to it they open into long arches. Knots push the rings aside; fibres and open pores run along the board.
+     Two pictures: colour, and relief (red = height, green = how matt). Both repeat without a seam, lengthways and across */
+  for (let i = 0; i < 1820; i++) rnd();                                                                                        // keeps the room's dice as they were
+  const [woodMap, woodRelief] = (() => {
+    let ws = 77; const wr = () => { ws = ws * 16807 % 2147483647; return ws / 2147483647; };
+    const Q = Math.min(innerWidth, innerHeight) < 600 ? .5 : 1, N = 2048 * Q, M = 1024 * Q, TAU = Math.PI * 2, cv2 = () => { const c = document.createElement("canvas"); c.width = N; c.height = M; return c; }, a = cv2(), b = cv2(), ga = a.getContext("2d"), gb = b.getContext("2d"), ia = ga.createImageData(N, M), ib = gb.createImageData(N, M);
+    const wave = (amps) => { const o = new Float32Array(N), q = amps.map(([k, m]) => [k, m * (.6 + wr() * .8), wr() * TAU]); for (let x = 0; x < N; x++) for (const [k, m, f] of q) o[x] += Math.sin(x / N * TAU * k + f) * m; return o; };
+    const streak = cells => { const t = new Float32Array(cells * M); for (let i = 0; i < t.length; i++) t[i] = wr(); return (x, y) => { const f = x / N * cells, i = f | 0, k = f - i, o = y * cells; return t[o + i] * (1 - k) + t[o + (i + 1) % cells] * k; }; };
+    const long = streak(14), fine = streak(90), late = Float32Array.from({ length: 256 }, wr), edges = [0, 188, 402, 590, 816, 1024].map(e => e * Q);
+    for (let n = 0; n < edges.length - 1; n++) {
+      const y0 = edges[n], h = edges[n + 1] - y0, mid = .3 + wr() * .4, cut = wave([[1, .16], [2, .12], [3, .05]]), bend = wave([[1, .07], [2, .04], [5, .012]]), shake = wave([[9, .006], [17, .004], [31, .002]]), off = .16 + wr() * .3, rings = 15 + wr() * 7, tone = .88 + wr() * .2, warm = (wr() - .5) * .07, first = Math.floor(wr() * 200);
+      const knot = n % 2 ? { x: (n === 1 ? .2 : .73) * N, y: y0 + h * (.35 + wr() * .3), r: (15 + wr() * 7) * Q } : null;
+      for (let y = y0; y < y0 + h; y++) { const t = (y - y0) / h, gap = Math.min(y - y0, y0 + h - 1 - y);
+        for (let x = 0; x < N; x++) {
+          const L = long(x, y), F = fine(x, y), dy = t - mid + bend[x], dz = off + cut[x]; let d = Math.sqrt(dy * dy * 1.3 + dz * dz) + shake[x] * (1 + t) + (L - .5) * .012, heart = 0;
+          if (knot) { const kx = (x - knot.x) / 2.6, ky = y - knot.y, q = (kx * kx + ky * ky) / (knot.r * knot.r); if (q < 24) { d += .42 * Math.exp(-q * .42); heart = Math.exp(-q * q * 1.5); } }
+          const v = d * rings, w = Math.floor(v), f = v - w, dark = f * f * (f < .9 ? 1 : (1 - f) * 10) * (.45 + .55 * late[(w + first) & 255]);     // pale spring wood darkens slowly into summer wood, then stops short
+          let k = .08 + dark * .8 + (L - .5) * .2 + (F - .5) * .1 + heart * .75; k = k < 0 ? 0 : k > 1 ? 1 : k;
+          const seam = gap < 1 ? .34 : gap < 3 ? .8 : 1, lum = tone * seam * 255, i = (y * N + x) * 4;
+          ia.data[i] = lum * (1.02 - k * .5 + warm); ia.data[i + 1] = lum * (.96 - k * .6); ia.data[i + 2] = lum * (.88 - k * .66 - warm); ia.data[i + 3] = 255;
+          ib.data[i] = 150 + dark * 36 + (F - .5) * 16 + (L - .5) * 14 - (gap < 1 ? 130 : gap < 3 ? 45 : 0); ib.data[i + 1] = 138 + (F - .5) * 22 + (L - .5) * 44 - dark * 26 + (gap < 2 ? 80 : 0); ib.data[i + 3] = 255;
+        } }
+    }
+    ga.putImageData(ia, 0, 0); gb.putImageData(ib, 0, 0);
+    // open pores: thousands of short dark nicks along the grain, sunk into the surface
+    for (let i = 0; i < 9000; i++) { const x = wr() * N, y = wr() * M, l = (5 + wr() * wr() * 46) * Q, t = .7 + wr() * .9; ga.fillStyle = `rgba(48,24,10,${.14 + wr() * .34})`; ga.fillRect(x, y, l, t); gb.fillStyle = `rgba(90,190,0,${.15 + wr() * .3})`; gb.fillRect(x, y, l, t); }
+    return [a, b].map((c, i) => { const t = new CanvasTexture(c); if (!i) t.colorSpace = SRGBColorSpace; t.wrapS = t.wrapT = 1000; t.anisotropy = 16; return t; });                 // 1000 = RepeatWrapping
+  })();
+  const WOOD = 6.5, deskGeo = new RoundedBoxGeometry(13, .16, 1, 3, .03);
+  const desk = add(deskGeo, std("#83552f", "#e6b48f", { map: woodMap, bumpMap: woodRelief, bumpScale: 1.2, roughnessMap: woodRelief, roughness: 1 }), 0, -.08, 0);
+  // the picture keeps its true size whatever the desk's depth, and runs on over the front edge
+  const fitWood = depth => { const p = deskGeo.attributes.position, uv = deskGeo.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / WOOD + .5, -(p.getZ(i) * depth + (.08 - p.getY(i))) / (WOOD / 2) + .5); uv.needsUpdate = true; };
+  /* the window itself: stained timber, joined at the corners like a real one. Every part is an outline ([distance in from the edge, height off the
+     wall, how much light reaches it]) carried round a rectangle; the darker values sit in the creases, where dust and shadow would */
+  { const lerpAt = (a, b, k) => a.map((v, i) => mixN(v, b[i], k)), boards = [.908, .712, .516, .313, .101]; let piece = 0;
+    const around = (l, r, b, t, runs) => runs.flatMap(run => [0, 1, 2, 3].map(side => { const grain = boards[(piece + side * 2) % 5], start = side * .37 + piece * .23; let across = 0;
+      const at = (q, k) => { const c = [[l + q[0], b + q[0]], [r - q[0], b + q[0]], [r - q[0], t - q[0]], [l + q[0], t - q[0]]]; return lerpAt(c[side], c[(side + 1) % 4], k); };
+      return run.map((q, n) => { if (n) across += Math.hypot(q[0] - run[n - 1][0], q[1] - run[n - 1][1]); return [0, 1].map(k => { const [x, y] = at(q, k); return [x, y, WZ + q[1], (side % 2 ? y : x) / 7 + start, grain + q[0] * .2 + across * .05, q[2], q[3] ?? 1]; }); }); }));
+    const build = (quads, m, size = 3) => { const g = mesh3(quads), C = quads.flat(2).flatMap(p => size === 4 ? [p[5], p[5], p[5], p[6]] : [p[5], p[5], p[5]]); g.setAttribute("color", new BufferAttribute(new Float32Array(C), size)); return add(g, m, 0, 0, 0, room); };
+    const timber = std("#6f4a30", "#a07c62", { map: woodMap, bumpMap: woodRelief, bumpScale: .6, roughnessMap: woodRelief, roughness: .95, vertexColors: true, side: DoubleSide }), rubber = std("#0b0f0d", "#23282a", { roughness: .9 }), core = std("#2a1a10", "#5d3f28");
+    // trim around the opening: outer edge, rounded shoulder, flat face, a small hollow, inner lip, and the depth of the opening behind it
+    const parts = around(WIN.l, WIN.r, WIN.b, WIN.t, [[[-.18, .08, .45], [-.18, .135, .85]], [[-.18, .135, .85], [-.176, .15, 1], [-.166, .16, 1.08], [-.15, .164, 1.05]], [[-.15, .164, 1.05], [-.062, .164, 1]], [[-.062, .164, .95], [-.058, .148, .5], [-.046, .139, .6], [-.032, .143, .85], [-.026, .15, 1]], [[-.026, .15, 1.05], [-.004, .15, 1]], [[-.004, .15, .95], [.003, .14, .8], [.003, .05, .5], [.003, 0, .28]]]);
+    // three panes, each in its own frame with a bevel down to the glass, and a dark rubber seal
+    const w = (WIN.r - WIN.l) / 3, seal = [];
+    for (let i = 0; i < 3; i++) { piece = i + 1; const l = WIN.l + w * i, r = l + w, e = .006;
+      parts.push(...around(l, r, WIN.b, WIN.t, [[[e, 0, .3], [e, .052, .7]], [[e, .052, .8], [e + .004, .059, 1.05], [e + .01, .061, 1.05]], [[e + .01, .061, 1.05], [.041, .061, 1]], [[.041, .061, .95], [.05, .046, .72], [.052, .03, .5]]]));
+      seal.push(...around(l, r, WIN.b, WIN.t, [[[.052, .03, 1], [.059, .023, 1]]])); }
+    build(parts, timber); build(seal, rubber).castShadow = false;
+    // the outer half of the frame, seen through the glass, and what is behind the gaps between the panes
+    const bar = (l, r, b, t) => add(new BoxGeometry(r - l, t - b, .1), core, (l + r) / 2, (b + t) / 2, WZ - .045, room);
+    [0, 1, 2, 3].forEach(i => { const x = WIN.l + w * i; bar(Math.max(WIN.l, x - .05), Math.min(WIN.r, x + .05), WIN.b, WIN.t); }); bar(WIN.l, WIN.r, WIN.b, WIN.b + .05); [1, 2].forEach(i => add(new BoxGeometry(.03, WIN.t - WIN.b, .05), rubber, WIN.l + w * i, (WIN.b + WIN.t) / 2, WZ + .015, room)); bar(WIN.l, WIN.r, WIN.t - .05, WIN.t);
+    // the sill: one thick board with a rounded nose, on a plain strip fixed to the wall
+    const plank = (l, r, b, t, z0, z1, round, row, k) => { const g = new RoundedBoxGeometry(r - l, t - b, z1 - z0, 4, round), p = g.attributes.position, n = g.attributes.normal, C = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { g.attributes.uv.setXY(i, p.getX(i) / 7, boards[row] + (p.getZ(i) - p.getY(i)) * .24); C.fill(k * (.72 + .33 * clamp01(n.getY(i) + .45 * n.getZ(i))), i * 3, i * 3 + 3); } g.setAttribute("color", new BufferAttribute(C, 3)); return add(g, timber, (l + r) / 2, (b + t) / 2, WZ + (z0 + z1) / 2, room); };
+    plank(WIN.l - .28, WIN.r + .28, WIN.b - .075, WIN.b + .02, .0, .4, .03, 1, 1); plank(WIN.l - .2, WIN.r + .2, WIN.b - .23, WIN.b - .07, .06, .125, .012, 3, .82);
+    // soft shade the woodwork leaves on the wall
+    const shade = new MeshBasicMaterial({ color: "#0c1410", transparent: true, depthWrite: false, vertexColors: true, side: DoubleSide }), soft = (l, r, b, t, run) => { const o = build(around(l, r, b, t, [run.map(([d, a]) => [-d, .083, 1, a])]), shade, 4); o.castShadow = o.receiveShadow = false; };
+    soft(WIN.l - .17, WIN.r + .17, WIN.b - .1, WIN.t + .17, [[0, .42], [.03, .27], [.08, .12], [.16, .035], [.26, 0]]); soft(WIN.l - .2, WIN.r + .2, WIN.b - .22, WIN.b, [[0, .4], [.04, .24], [.1, .1], [.2, .03], [.32, 0]]);
+    // a brass handle on each side pane
+    const brass = std("#d0a55c", "#e2bd78", { roughness: .3, metalness: .55 });
+    [1, 2].forEach(i => { const x = WIN.l + w * i + (i === 1 ? -1 : 1) * .026, h = (y, sx, sy, sz, z, e) => add(new RoundedBoxGeometry(sx, sy, sz, 3, e), brass, x, y, WZ + z, room); h(2.72, .032, .16, .014, .067, .006); h(2.75, .022, .022, .05, .09, .008); h(2.685, .026, .17, .018, .118, .008); });
+  }
   const black = std("#141a17", "#2c3430", { roughness: .45, metalness: .3 }), metal = std("#87938c", "#c3ccc6", { roughness: .3, metalness: .75 });
 
   // monitor
@@ -643,7 +697,7 @@ function start() {
     W = innerWidth; H = cv.clientHeight || innerHeight; const asp = W / H; tall = asp < 1;
     R.setPixelRatio(quality); R.setSize(W, H, false); cam.aspect = asp; cam.updateProjectionMatrix();
     const tan = Math.tan(cam.fov * Math.PI / 360), front = tall ? 4.6 : 2.1, back = -1.15;
-    desk.scale.z = front - back; desk.position.z = (front + back) / 2;
+    desk.scale.z = front - back; fitWood(front - back); desk.position.z = (front + back) / 2;
     cn.position.set(tall ? TOWER.tallX : TOWER.x, 0, TOWER.z); cn.scale.setScalar(tall ? 1.12 : 1); cn.userData.dome.forEach(o => { o.visible = !tall; });
     room.scale.y = tall ? 1.55 : 1; outside.position.y = tall ? 1.1 : 0;
     if (tall) {
@@ -761,7 +815,7 @@ function start() {
   let last = performance.now(), clock = 4, slow = 0, faded = -1, shownAt = -1;
   const loop = now => {
     if (lost) return; requestAnimationFrame(loop);
-    const ms = now - last; last = now;
+    const ms = Math.max(0, now - last); last = now;                                       // a slow start can stamp the first frame before "last"
     const p = flight >= 0 ? flight : progress(), o = still ? (p > .5 ? 0 : 1) : flight >= 0 ? 1 - smooth((p - .86) / .14) : 1 - smooth((p - .62) / .34);
     if (o !== faded) { faded = o; cv.style.opacity = o; cv.style.visibility = o ? "visible" : "hidden"; }
     if (!o || document.hidden || root.classList.contains("lb-open")) return;

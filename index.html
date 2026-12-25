@@ -72,9 +72,7 @@ html.theme-anim .ios-switch .knob { transition: transform .6s cubic-bezier(.34, 
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-/* reel-style scrolling: every section fills the screen and the page snaps from one to the next, one per
-   swipe or wheel flick. Sections taller than the screen scroll normally inside, then snap on to the next */
-html { scroll-behavior: smooth; scroll-padding-top: calc(var(--top-h) + env(safe-area-inset-top, 0px)); scroll-snap-type: y mandatory; }
+html { scroll-behavior: smooth; scroll-padding-top: calc(var(--top-h) + env(safe-area-inset-top, 0px)); }
 body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.7 var(--body); }
 ::selection { background: var(--green); color: var(--bg); }
 a { color: var(--green); text-decoration: none; }
@@ -102,11 +100,9 @@ html.has-desk .hero .tilt-ask { bottom: calc(96px + env(safe-area-inset-bottom, 
 main, footer { position: relative; z-index: 1; }
 main { max-width: 960px; margin: 0 auto; padding-inline: 16px; padding-block: 0 64px; }
 section { position: relative; min-height: calc(100vh - var(--top-h)); min-height: calc(100svh - var(--top-h)); padding-block: 64px;
-  display: flex; flex-direction: column; justify-content: center; scroll-snap-align: start; scroll-snap-stop: always; }
-footer { scroll-snap-align: end; }
+  display: flex; flex-direction: column; justify-content: center; }
 /* phones: breathing room under every section so its last lines clear the status pill and the home bar */
 @media (max-width: 760px) { main > section:not(.hero) { padding-block: 40px calc(76px + env(safe-area-inset-bottom, 0px)); } }
-.snap-mark { position: absolute; left: 0; width: 1px; height: 1px; pointer-events: none; }   /* extra stopping points, see the script */
 
 /* hero */
 .hero { min-height: calc(100svh - var(--top-h)); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding-block: 0; position: relative; }
@@ -119,7 +115,7 @@ footer { scroll-snap-align: end; }
 .cue i { width: 9px; height: 9px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg; animation: cueRun 2s ease-in-out infinite; }
 @keyframes cueRun { 0% { translate: 0 -4px; opacity: 0; } 35%, 60% { opacity: 1; } 100% { translate: 0 4px; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .cue i { animation: none; } }
-.scrolled .cue { opacity: 0; pointer-events: none; }
+.scrolled .hero :is(.cue, .tilt-ask) { opacity: 0; pointer-events: none; }
 .hero::before { content: ""; position: absolute; inset: 0 -16px; z-index: -1; pointer-events: none;
   background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
   background-size: 40px 40px; opacity: .45;
@@ -874,29 +870,27 @@ const tabs = list => list.map(i => { const id = "role" + accN++; return `
 $("#leadList").innerHTML = tabs(DATA.leadership);
 $("#volList").innerHTML = tabs(DATA.volunteering);
 // only one open at a time across both groups; clicking the open one closes it.
-// On phones the section changes height while a tab slides open, which used to make reel snapping jump
-// around: snapping now pauses during the animation, the tapped tab stays put under the finger (never
-// scrolling above the section's start), and snapping resumes exactly where the page is
+// On phones the page changes height while a tab slides open or shut: the tapped tab stays put under the finger
 let accBusy = 0;
 document.querySelectorAll(".acc-tab").forEach(t => t.addEventListener("click", () => {
   if (performance.now() - accBusy < 420) return;                       // a second tap mid-animation: ignore
   accBusy = performance.now();
-  const sm = window.__snapMarks, touch = !!(sm && sm.active()), sec = t.closest("section"), before = t.getBoundingClientRect().top;
-  if (touch) sm.suspend();
+  const touch = matchMedia("(hover: none), (max-width: 760px)").matches, before = t.getBoundingClientRect().top;
   const item = t.closest(".acc-item"), opening = !item.classList.contains("open");
   document.querySelectorAll(".acc-item.open").forEach(x => {
     x.classList.remove("open"); x.querySelector(".acc-tab").setAttribute("aria-expanded", "false"); x.querySelector(".acc-panel").setAttribute("aria-hidden", "true"); });
   if (opening) { item.classList.add("open"); t.setAttribute("aria-expanded", "true"); item.querySelector(".acc-panel").setAttribute("aria-hidden", "false"); }
   if (!touch) return;
-  const t0 = performance.now(), padTop = () => parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
-  const startY = () => scrollY + sec.getBoundingClientRect().top - padTop();
+  const t0 = performance.now(); let moved = false;
+  const free = () => { moved = true; };                              // a new swipe or scroll takes over at once
+  ["touchmove", "wheel"].forEach(ev => addEventListener(ev, free, { once: true, passive: true }));
   (function keep() {
-    const want = Math.max(startY(), scrollY + t.getBoundingClientRect().top - before);
-    if (Math.abs(want - scrollY) > .5) window.__jumpTo(want);
-    if (performance.now() - t0 < 460) return requestAnimationFrame(keep);
-    const maxY = Math.max(startY(), scrollY + sec.getBoundingClientRect().bottom - innerHeight);   // stay inside this section
-    if (scrollY > maxY + .5) window.__jumpTo(maxY);
-    sm.resume();
+    if (moved) return;
+    const off = t.getBoundingClientRect().top - before;
+    if (Math.abs(off) > .5) window.__jumpTo(scrollY + off);
+    const ran = performance.now() - t0, sliding = [...document.querySelectorAll(".acc-panel")].some(x => x.getAnimations && x.getAnimations().length);
+    if (ran < 460 || sliding && ran < 2000) requestAnimationFrame(keep);   // a busy phone can start the slide late
+    else ["touchmove", "wheel"].forEach(ev => removeEventListener(ev, free));
   })();
 }));
 
@@ -1109,81 +1103,8 @@ const decode = el => {
 
 })();
 
-/* reel-style paging for mouse wheels and trackpads: one flick moves exactly one section, like swiping
-   reels. (Touch screens get the same from CSS scroll snapping plus the finger's own momentum.) Inside a
-   section taller than the screen the wheel scrolls normally until its end, then the next flick moves on */
-(() => {
-  if (!matchMedia("(hover: hover) and (pointer: fine)").matches) return;
-  const pages = () => [...document.querySelectorAll("main > section, footer")];
-  const padTop = () => parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
-  let lockUntil = 0, lastWheel = 0;
-  addEventListener("wheel", e => {
-    if (document.documentElement.classList.contains("lb-open")) { e.preventDefault(); return; }   // photo viewer open
-    if (e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;           // pinch-zoom or sideways
-    const dir = Math.sign(e.deltaY);
-    const now = performance.now(), gap = now - lastWheel; lastWheel = now;
-    if (now < lockUntil) { e.preventDefault(); if (gap < 160) lockUntil = Math.max(lockUntil, now + 160); return; }  // swallow trackpad momentum
-    const top = padTop(), vh = innerHeight, list = pages();
-    const cur = list.find(s => { const r = s.getBoundingClientRect(); return r.top <= top + 2 && r.bottom > top + 2; }) || list[0];
-    const r = cur.getBoundingClientRect();
-    if (dir > 0 && r.bottom > vh + 2) return;                                     // more of this section below: read on
-    if (dir < 0 && r.top < top - 2) return;                                       // more of it above: read on
-    const next = list[list.indexOf(cur) + dir];
-    if (!next) return;
-    e.preventDefault();
-    const nr = next.getBoundingClientRect();
-    let target = scrollY + nr.top - top;
-    if (dir < 0 && nr.height > vh - top) target = scrollY + nr.bottom - vh;       // back up into a tall section: land on its end
-    if (next.tagName === "FOOTER") target = document.documentElement.scrollHeight - vh;
-    scrollTo({ top: Math.max(0, target), behavior: reduced ? "auto" : "smooth" });
-    lockUntil = now + 700;
-  }, { passive: false });
-})();
-
-/* phones and tablets: extra stopping points inside long sections, so reel snapping can never hide
-   anything. Some phone browsers (iPhone Safari especially) only rest at a section's start, so a section
-   taller than the screen gets an invisible marker at its end and, if it is very long, one about every
-   85% of a screen in between: a swipe then steps through it a screenful at a time. Measured against the
-   small-screen height so Safari's toolbar sliding in and out can't move them mid-scroll */
-(() => {
-  const mq = matchMedia("(hover: none), (max-width: 760px)"), root = document.documentElement;
-  const probe = document.createElement("div");
-  probe.style.cssText = "position:fixed;top:0;left:0;width:0;height:100vh;height:100svh;visibility:hidden;pointer-events:none";
-  document.body.appendChild(probe);
-  const marks = []; let hold = null, lastW = innerWidth, timer = 0, paused = false;
-  const padTop = () => parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
-  const mark = (s, y, align, stop) => { const m = document.createElement("i"); m.className = "snap-mark"; m.setAttribute("aria-hidden", "true");
-    m.style.top = y + "px"; m.style.scrollSnapAlign = align; if (stop) m.style.scrollSnapStop = "always"; s.appendChild(m); return m; };
-  const build = () => {
-    marks.splice(0).forEach(m => m.remove());
-    if (hold) { hold.remove(); hold = null; }
-    if (!mq.matches) return;
-    const port = probe.offsetHeight - padTop();
-    if (port < 200) return;
-    document.querySelectorAll("main > section").forEach(s => {
-      const h = s.offsetHeight, extra = h - port, pb = parseFloat(getComputedStyle(s).paddingBottom) || 0;
-      if (extra <= pb - 16) return;                                    // only bottom padding is off-screen
-      const step = Math.round(port * .85);
-      for (let y = step; y < extra - port * .3; y += step) marks.push(mark(s, y, "start", true));   // a swipe can't skip past them
-      marks.push(mark(s, h - 1, "end", true));
-    });
-  };
-  // a resting point exactly where the page is now, so switching snapping back on can never move it
-  const holdHere = () => {
-    if (!mq.matches) return;
-    const t = padTop(), s = [...document.querySelectorAll("main > section")].find(x => { const r = x.getBoundingClientRect(); return r.top <= t + 2 && r.bottom > t + 2; });
-    if (s) hold = mark(s, Math.round(t - s.getBoundingClientRect().top), "start", false);
-  };
-  const suspend = () => { paused = true; clearTimeout(timer); root.style.scrollSnapType = "none"; };
-  const resume = () => { build(); holdHere(); paused = false; root.style.scrollSnapType = ""; };
-  const refresh = () => { if (paused) return; if (!mq.matches) { build(); return; } suspend(); resume(); };
-  const soon = () => { clearTimeout(timer); timer = setTimeout(refresh, 250); };      // only once the layout has settled
-  build();
-  addEventListener("resize", () => { if (innerWidth !== lastW) { lastW = innerWidth; soon(); } });
-  if (window.ResizeObserver) new ResizeObserver(soon).observe(document.querySelector("main"));
-  if (mq.addEventListener) mq.addEventListener("change", soon);
-  window.__snapMarks = { suspend, resume, active: () => mq.matches };
-})();
+/* the page behind stays put while the photo viewer is open */
+addEventListener("wheel", e => { if (document.documentElement.classList.contains("lb-open")) e.preventDefault(); }, { passive: false });
 
 /* background: small dots drifting slowly across a fixed layer that never scrolls */
 (() => {
@@ -1276,8 +1197,6 @@ const decode = el => {
     if (b.disabled) return;
     b.disabled = true; b.textContent = "↻ restarting…";
     try { sessionStorage.setItem("bos-replay", "1"); } catch (e) {}   // the reloaded page then holds the top
-    const root = document.documentElement;
-    root.style.scrollSnapType = "none";                                 // nothing may stop the glide on its way up
     let went = false;
     const go = () => {
       if (went) return; went = true;
@@ -1679,7 +1598,7 @@ const decode = el => {
   }
 })();
 </script>
-<script type="module" src="desk.js?v=47"></script>
-<script type="module" src="scene.js?v=5"></script>
+<script type="module" src="desk.js?v=53"></script>
+<script type="module" src="scene.js?v=6"></script>
 </body>
 </html>
