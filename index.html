@@ -178,8 +178,6 @@ h2 { font: 700 28px/1.2 var(--head); margin: 0 0 28px; display: flex; align-item
 h2 .cmd { font: 400 14px var(--mono); color: var(--green-dim); font-variant-numeric: tabular-nums; }
 
 /* education */
-.edu { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 40px; }
-@media (max-width: 720px) { .edu { grid-template-columns: minmax(0, 1fr); } }
 .school h3 { margin: 0; font: 700 22px/1.25 var(--head); }
 .school-name { display: flex; align-items: center; gap: 14px; }
 .school-name img { height: 38px; width: auto; flex: none; opacity: .92; transition: opacity .25s, filter .25s; }
@@ -214,17 +212,28 @@ h2 .cmd { font: 400 14px var(--mono); color: var(--green-dim); font-variant-nume
   .cert-track { --cw: min(78%, calc((100svh - var(--top-h) - 220px) * 1600 / 1236)); --peek: 30px;
     -webkit-mask-image: none; mask-image: none; } }
 
-/* campus photo beside the school name, above the certificates: no frame, every edge fades into the page, toned down so it sits
-   behind the text rather than competing with it; it comes up a little on hover */
-.campus { margin: -18px 0 14px; }   /* pulled up level with the "Western University" title */
-.campus img { display: block; width: 100%; height: auto; opacity: .7; filter: saturate(.85);
-  /* feather all four sides to fully transparent: a left-right fade intersected with a top-bottom fade */
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent), linear-gradient(transparent, #000 24%, #000 72%, transparent);
-  -webkit-mask-composite: source-in;
-          mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent), linear-gradient(transparent, #000 24%, #000 72%, transparent);
-          mask-composite: intersect;
-  transition: opacity .4s, filter .4s; }
-.campus:hover img { opacity: .9; filter: saturate(1); }
+/* Middlesex College in the foreground: the wing runs along the bottom of the page and the clock tower climbs the right
+   side, with the text in the open sky above the wing. The picture is a cut-out (no sky) spanning the whole window, with a
+   daylight version for the light theme and a night one, windows lit, for the dark theme */
+body { overflow-x: clip; }   /* the picture is as wide as the window, scrollbar included */
+.campus { position: absolute; left: calc(50% - 50vw); bottom: 0; width: 100vw; height: calc(100% - 14px); margin: 0; pointer-events: none;
+  background: url(middlesex-night.webp?v=1) 100% 100% / auto 100% no-repeat;
+  -webkit-mask-image: linear-gradient(#000 88%, transparent); mask-image: linear-gradient(#000 88%, transparent); }
+html[data-theme="light"] .campus { background-image: url(middlesex-day.webp?v=1); }
+#education > h2, #education > .school { position: relative; z-index: 1; }
+#education > .school { max-width: min(680px, calc(100% - 200px)); }
+@media (min-width: 761px) and (min-aspect-ratio: 1) {
+  /* tall enough that the picture always reaches the left edge of the window and the text stays clear of the roof */
+  #education { min-height: max(100svh, 50vw, 800px); justify-content: flex-start; padding-block: clamp(44px, 7.5svh, 110px) 0; }
+}
+/* phones and upright tablets: the text first, the building standing at the bottom */
+@media (max-width: 760px), (max-aspect-ratio: 1) {
+  #education { --bh: clamp(430px, 108vw, 860px); }
+  main > section#education { justify-content: flex-start; padding-bottom: calc(var(--bh) - 34px); }
+  #education > .school { max-width: none; }
+  .campus { height: var(--bh); background-image: url(middlesex-night-small.webp?v=1); }
+  html[data-theme="light"] .campus { background-image: url(middlesex-day-small.webp?v=1); }
+}
 
 
 /* projects */
@@ -527,10 +536,10 @@ try { if (localStorage.getItem("bos-theme") === "light") document.documentElemen
 
   <section id="education">
     <h2 data-cmd="01 //">Education</h2>
-    <div class="edu">
-      <div class="school" id="school"></div>
-      <div><figure class="campus"><img src="western-campus.webp" alt="Middlesex College at Western University, framed by trees in bloom" width="440" height="250" decoding="async"></figure></div>
-    </div>
+    <!-- Middlesex College photo by Mikerussell, edited, CC BY-SA 3.0 (creativecommons.org/licenses/by-sa/3.0)
+         https://commons.wikimedia.org/wiki/File:Middlesex_College_old_home_to_FIMS.jpg -->
+    <figure class="campus" role="img" aria-label="Middlesex College at Western University, its clock tower rising on the right"></figure>
+    <div class="school" id="school"></div>
   </section>
 
   <section id="certificates">
@@ -595,7 +604,8 @@ const DATA = {
     courses: [
       "Databases I & II", "Machine Learning", "Data Structures & Algorithms", "Software Engineering",
       "Object Oriented Design & Analysis", "Systems Programming", "Operating Systems", "Web Development",
-      "IBM Mainframe", "Linear Algebra", "Calculus I", "Discrete Math", "Applied Logic for CS", "Statistics", "Data Science"
+      "IBM Mainframe", "Linear Algebra", "Calculus I", "Discrete Math", "Applied Logic for CS", "Statistics", "Data Science",
+      "Software Project Management", "Statistical Programming", "Computer Architecture"
     ]
   },
   // one page each in the swipeable Certificates section. img = preview picture (optional: without it the page
@@ -1478,7 +1488,7 @@ addEventListener("wheel", e => { if (document.documentElement.classList.contains
 
   // idle arrows keep to the empty space around the content. BLOCKS = everything they must stay off; "walls" are
   // those boxes on screen right now, grown a little (more on the left/top, as an arrow hangs right/down of its tip)
-  const BLOCKS = [".theme-sw", ".hero h1", ".tilt-ask", ".cue", ".about-text", ".about-video", "main h2", "main .sub", ".school", ".campus", ".cert-card",
+  const BLOCKS = [".theme-sw", ".hero h1", ".tilt-ask", ".cue", ".about-text", ".about-video", "main h2", "main .sub", ".school", ".cert-card",
     ".card", ".job", ".acc", ".gal", ".lwt", ".lwt-sub", ".ct", "footer", ".abar"].map(q => [...document.querySelectorAll(q)].map(el => ({ el, text: el.matches("h2, .sub, .lwt, .lwt-sub") }))).flat();
   let walls = [], open = [], wallsAt = -1e9, wallsY = -1;
   const isFree = (x, y) => x >= 8 && y >= 8 && x <= innerWidth - 24 && y <= innerHeight - 24 && !walls.some(w => x > w.l && x < w.r && y > w.t && y < w.b);
