@@ -288,7 +288,12 @@ html.lb-open { overflow: hidden; }
 /* logos sit straight on the page (transparent cut-outs), like the Western crest */
 .job-logo { width: 190px; max-width: 100%; height: auto; opacity: .92; transition: opacity .25s, filter .25s, translate .25s; }
 .job:hover .job-logo { opacity: 1; filter: drop-shadow(0 0 10px #3dfc8440); translate: 0 -2px; }
-@media (max-width: 600px) { .job-side { gap: 12px; } .job-logo { order: -1; width: 180px; margin-bottom: 4px; } }
+.job-logo.red { width: 208px; max-width: none; opacity: 1;   /* a long, thin logo: a little wider, so it stands as tall as the others */
+  --o: drop-shadow(1px 0 #fff) drop-shadow(-1px 0 #fff) drop-shadow(0 1px #fff) drop-shadow(0 -1px #fff); filter: var(--o); }   /* own dark red, white outline so it shows on black */
+.job:hover .job-logo.red { filter: var(--o) drop-shadow(0 0 10px #3dfc8440); }
+html[data-theme="light"] .job-logo.red { filter: none; }
+html[data-theme="light"] .job:hover .job-logo.red { filter: drop-shadow(0 0 10px #0b9a4b40); }
+@media (max-width: 600px) { .job-side { gap: 12px; } .job-logo { order: -1; width: 180px; margin-bottom: 4px; } .job-logo.red { width: 200px; } }
 
 /* leadership + volunteering */
 .sub { font-family: var(--mono); font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .12em; margin: 0 0 12px; }
@@ -637,6 +642,18 @@ const DATA = {
   ],
   experience: [
     {
+      when: "Jan. 2027 – Apr. 2027",
+      role: "IT Support Assistant (incoming)",
+      org: "J. A. Macdonald (London) Ltd. (part-time contract, on-site)",
+      logo: "ja-macdonald-logo.png", logoSize: [590, 122], logoRed: true,   // all dark red: gets a white outline on the dark theme
+      points: [
+        "Provide first-level technical support to end users through a ticketing system, including account and laptop resets",
+        "Support VPN and remote desktop access for users, set up hardware and manage shared drive permissions",
+        "Support cybersecurity projects through Active Directory audits, access reviews, antivirus and endpoint protection",
+        "Test and troubleshoot internal apps for quality assurance and validate data with SQL Server queries"
+      ]
+    },
+    {
       when: "Nov. 2025 – Feb. 2026",
       role: "Artificial Intelligence Training",
       org: "Outlier (freelance, remote)",
@@ -861,7 +878,7 @@ $("#projectList").innerHTML = DATA.projects.map(p => `
 
 $("#expList").innerHTML = DATA.experience.map(e => `
   <div class="job">
-    <div class="job-side"><div class="when">${esc(e.when)}</div>${e.logo ? `<img class="job-logo" src="${esc(e.logo)}" alt="" width="${(e.logoSize || [600, 150])[0]}" height="${(e.logoSize || [600, 150])[1]}">` : ""}</div>
+    <div class="job-side"><div class="when">${esc(e.when)}</div>${e.logo ? `<img class="job-logo${e.logoRed ? " red" : ""}" src="${esc(e.logo)}" alt="" width="${(e.logoSize || [600, 150])[0]}" height="${(e.logoSize || [600, 150])[1]}">` : ""}</div>
     <div><h3>${esc(e.role)} <span class="org">· ${esc(e.org)}</span>${sample(e)}</h3>
     <ul>${e.points.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>
   </div>`).join("");
