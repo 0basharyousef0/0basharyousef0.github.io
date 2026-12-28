@@ -758,8 +758,8 @@ function start() {
   let wrote = 0, said = "";
   const update = (dt, t, p) => {
     T.value = t; const k = 1 - Math.exp(-dt * 3.2), goal = root.dataset.theme === "light" ? 1 : 0;
-    if (arc !== goal || lit !== 1 - goal) {                                                                                  // the lamp switches at once; the sky takes its time
-      arc = still ? goal : arc < goal ? Math.min(goal, arc + dt / 4.2) : Math.max(goal, arc - dt / 4.2); lit = still || Math.abs(1 - goal - lit) < .01 ? 1 - goal : lit + (1 - goal - lit) * (1 - Math.exp(-dt * 18)); day = smooth((arc - .3) / .6); relight(); }
+    if (arc !== goal || lit !== 1 - goal) {                                                                                  // the lamp switches at once; the sky follows in 1.4 s
+      arc = still ? goal : arc < goal ? Math.min(goal, arc + dt / 1.4) : Math.max(goal, arc - dt / 1.4); lit = still || Math.abs(1 - goal - lit) < .01 ? 1 - goal : lit + (1 - goal - lit) * (1 - Math.exp(-dt * 18)); day = smooth((arc - .05) / .9); relight(); }
     const sway = still ? 0 : 1; ax += ((mx + Math.sin(t * .32) * .16 * sway) - ax) * k; ay += ((my + Math.sin(t * .41) * .14 * sway) - ay) * k;
     if (live) { intro = Math.min(1, intro + dt / 2.2); if (typed < 12.5 && intro > .3) typed += dt * 9; }
     if (!still && dt) { swing(dt, t); showRope(); }
