@@ -1,6 +1,6 @@
 /* Landing page: a desk at night, in 3D.
    - Foreground: out-of-focus leaves and drifting specks close to the camera.
-   - Middle: the desk (monitor showing the name, keyboard, lamp, mug, Newton's cradle).
+   - Middle: the desk (monitor showing the name, keyboard, lamp, mug, books, a to-do note).
    - Background: a rainy window with a city, clouds and stars at different distances.
    Moving the cursor shifts the camera, so the layers slide against each other. Scrolling pushes the camera into the
    monitor until its screen becomes the page. The light/dark switch turns night into day.
@@ -532,13 +532,6 @@ function start() {
     for (let i = 0; i < BEADS; i++) { const u = (i + .4) / BEADS * LINKS, a = Math.min(LINKS - 1, Math.floor(u)), f = u - a; beadAt.position.set(mixN(px[a], px[a + 1], f), mixN(py[a], py[a + 1], f), z); beadAt.scale.setScalar(S); beadAt.updateMatrix(); beads.setMatrixAt(i, beadAt.matrix); } beads.instanceMatrix.needsUpdate = true;
     knob.position.set(px[LINKS], py[LINKS] - .045 * S, z); knob.rotation.z = Math.atan2(px[LINKS] - px[LINKS - 2], py[LINKS - 2] - py[LINKS]); knob.scale.setScalar(S); };
 
-  // Newton's cradle
-  const cradle = new Group(), balls = []; scene.add(cradle);
-  add(new RoundedBoxGeometry(.86, .05, .44, 2, .02), black, 0, .025, 0, cradle);
-  [-.18, .18].forEach(z => { add(new CylinderGeometry(.011, .011, .78, 8), metal, 0, .7, z, cradle).rotation.z = Math.PI / 2; [-.39, .39].forEach(x => add(new CylinderGeometry(.011, .011, .66, 8), metal, x, .37, z, cradle)); });
-  for (let i = 0; i < 5; i++) { const g = new Group(); g.position.set((i - 2) * .125, .7, 0); cradle.add(g); balls.push(g); add(new SphereGeometry(.062, 20, 16), metal, 0, -.46, 0, g);
-    [-1, 1].forEach(s => { const w = add(new CylinderGeometry(.0035, .0035, .494, 4), metal, 0, -.23, s * .09, g, false); w.rotation.x = -s * .372; }); }
-
   // books and a plant
   const pile = new Group(); scene.add(pile);
   // three hardbacks, the middle one turned round so its pages face the room, with a ribbon marking a place
@@ -623,7 +616,7 @@ function start() {
   const asking = () => phase === "ask" && typed >= 12, atTop = () => scrollY < innerHeight * .3;
   // the bar moves in uneven steps, like a real download
   const percent = () => { const k = clamp01(ran / LOAD); return Math.floor(100 * clamp01(k + .045 * Math.sin(k * 19) * Math.sin(k * Math.PI))); };
-  const deploy = () => { if (!asking() || !atTop()) return; phase = "load"; ran = -.15; go.hidden = true; tap("enter"); };
+  const deploy = () => { if (!asking() || !atTop()) return; phase = "load"; tick("deploy"); ran = -.15; go.hidden = true; tap("enter"); };
   /* the flight: the page jumps to the next section straight away, unseen, because the desk still covers it. The monitor shows
      that section's live background (copied from scene.js), lined up so that at the end picture and page are the same */
   let flight = -1; const peek = document.createElement("canvas"), pk = peek.getContext("2d");
@@ -688,10 +681,66 @@ function start() {
   };
   let fontsIn = 0; if (document.fonts) Promise.all([document.fonts.load(`700 100px "Chakra Petch"`), Promise.resolve()]).then(() => { fontsIn = 1; paintMouse(); dirty = true; }, () => {});
 
-  /* ---------- layout: wide and upright screens ---------- */
-  let W = 1, H = 1, tall = false, quality = Math.min(devicePixelRatio || 1, 1.5), dirty = true;
-  const v = new Vector3(), base = new Vector3(), look = new Vector3(), mouseAt = new Vector3();
   const put = (o, x, y, z, r = 0) => { o.position.set(x, y, z); o.rotation.y = r; };
+  const v = new Vector3(); let W = 1, H = 1, tall = false, dirty = true;
+  /* ---------- the sticky note on the desk: things to try here ----------
+     Drawn by hand on a canvas and propped up on a small wooden stand. Clicking it (a real button lies over it) lifts it off and holds it up to be read;
+     another click, Escape or scrolling puts it back. Each line gets ticked and crossed out once the visitor has done it */
+  const NOTE = .8, todo = [["lamp", "pull the lamp cord"], ...(still ? [] : [["deploy", touch ? "tap Yes: deploy agents" : "deploy the agents"], ...(touch ? [["look", "tilt your phone"]] : [])]), ["scroll", "scroll down to explore"]].map(([id, text]) => ({ id, text, done: false }));
+  const nc = document.createElement("canvas"); nc.width = nc.height = 1024; const nTex = new CanvasTexture(nc); nTex.colorSpace = SRGBColorSpace; nTex.anisotropy = 16;
+  const HAND = 'Caveat, "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive';
+  const drawTodo = () => {
+    const g = nc.getContext("2d"), S = 1024; let s = 7; const j = () => { s = s * 16807 % 2147483647; return s / 2147483647 - .5; };         // its own dice: the hand wobbles the same way every time
+    const pen = (pts, w, col) => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = g.lineJoin = "round"; g.beginPath(); pts.forEach(([x, y]) => g.lineTo(x, y)); g.stroke(); };
+    const sheet = g.createLinearGradient(0, 0, S * .25, S); sheet.addColorStop(0, "#f0c81e"); sheet.addColorStop(.22, "#fad733"); sheet.addColorStop(1, "#ffe043"); g.fillStyle = sheet; g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${i % 2 ? "120,90,0" : "255,255,255"},${.025 + (j() + .5) * .045})`; g.fillRect((j() + .5) * S, (j() + .5) * S, 3 + (j() + .5) * 16, 1.5); }     // paper fibres
+    g.textBaseline = "alphabetic"; g.fillStyle = "#14161c"; g.save(); g.translate(76, 176); g.rotate(-.025); g.font = `700 172px ${HAND}`; g.fillText("To do:", 0, 0); g.restore(); pen([[78, 212], [200, 205], [330, 209], [424, 199]], 9, "#14161c");
+    const step = todo.length > 3 ? 186 : 228, top = 372, fits = 1024 - 176 - 72; let size = 124; g.font = `700 ${size}px ${HAND}`; const wide = Math.max(...todo.map(o => g.measureText(o.text).width)); if (wide > fits) size *= fits / wide;
+    todo.forEach((o, i) => {
+      const y = top + i * step, a = 64, b = 66; g.save(); g.translate(0, y); g.rotate(j() * .018);
+      pen([[a + j() * 6, -b + j() * 6], [a + b + j() * 6, -b - 3], [a + b - 2, 2 + j() * 6], [a + j() * 6, 1], [a + 1, -b + 3]], 8, "#14161c");
+      g.font = `700 ${size}px ${HAND}`; g.fillStyle = o.done ? "rgba(20,22,28,.5)" : "#14161c"; g.fillText(o.text, 176, 0);
+      if (o.done) { const w = g.measureText(o.text).width; pen([[a + 10, -36], [a + 30, -10], [a + 84, -92]], 13, "#12803f"); pen([[166, -32], [176 + w * .35, -38], [176 + w * .7, -31], [186 + w, -37]], 8, "#12803f"); }
+      g.restore(); });
+    nTex.needsUpdate = true;
+  };
+  // one sheet, stuck to its stand along the top edge, the free corners curling up a little
+  const noteM = std("#b9b3a8", "#ffffff", { map: nTex, roughness: 1, emissive: "#ffffff", emissiveMap: nTex, emissiveIntensity: 0, side: DoubleSide });
+  const sheet = add((() => { const N = 18, rows = []; for (let a = 0; a <= N; a++) rows.push(Array.from({ length: N + 1 }, (_, b) => { const u = b / N, w = a / N; return [(u - .5) * NOTE, .004 + .05 * w ** 2.6 * (.35 + .65 * Math.abs(u * 2 - 1) ** 2) + .012 * u * w, (w - .5) * NOTE, u, 1 - w]; })); return mesh3([rows]); })(), noteM);
+  // the little wooden stand it is stuck to: a leaning board with a lip along the bottom and a leg behind
+  const LEAN = .52, noteAt = new Object3D(), easel = new Group(); scene.add(easel); noteAt.rotation.order = "YXZ";
+  { const m = std("#5d3b22", "#a8774a", { map: woodMap, roughness: .62 }), slab = (w, h, t, x, y, z, parent, du) => { const g = new RoundedBoxGeometry(w, h, t, 3, Math.min(w, h, t) * .3), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, du + uv.getX(i) * w * .22, .035 + uv.getY(i) * Math.min(h, .6) * .12); return add(g, m, x, y, z, parent); };
+    const lean = new Group(); lean.rotation.x = -LEAN; lean.position.y = .03; easel.add(lean);
+    slab(NOTE + .1, NOTE + .09, .032, 0, NOTE / 2 + .045, -.02, lean, .1); slab(NOTE + .1, .03, .085, 0, .015, .022, lean, .45);
+    const leg = slab(.13, .74, .026, 0, .345, -.56, easel, .7); leg.rotation.x = .3; }
+  const prop = (x, z, turn, s) => { put(easel, x, 0, z, turn); easel.scale.setScalar(s); easel.updateMatrixWorld(true); noteAt.scale.setScalar(s); noteAt.rotation.set(Math.PI / 2 - LEAN, turn, 0); easel.children[0].localToWorld(noteAt.position.set(0, NOTE / 2 + .045, -.002)); };
+  const held = new Object3D(), noteBtn = $("#deskNote"); let lift = 0, lifted = false, noteKey = "";
+  const tick = id => { const o = todo.find(o => o.id === id); if (!o || o.done) return; o.done = true; drawTodo(); dirty = true; noteBtn.setAttribute("aria-label", noteText()); };
+  const noteText = () => "To-do note: " + todo.map(o => o.text + (o.done ? " (done)" : "")).join(", ") + (lifted ? ". Put the note back" : ". Pick up the note");
+  const hold = up => { if (up === lifted) return; lifted = up; dirty = true; noteBtn.setAttribute("aria-expanded", up); noteBtn.setAttribute("aria-label", noteText()); };
+  // where the sheet is now: on the desk, in front of the camera, or on its way between the two
+  const moveNote = dt => {
+    const tan = Math.tan(cam.fov * Math.PI / 360), was = lift; if (lifted && (scrollY > innerHeight * .04 || phase === "load" || phase === "fly")) hold(false);
+    lift = still ? +lifted : lifted ? Math.min(1, lift + dt / .55) : Math.max(0, lift - dt / .45); const k = smooth(lift);
+    const far = Math.max(NOTE / (.62 * 2 * tan), NOTE / (.8 * 2 * tan * cam.aspect)); held.position.set(0, 0, -far).applyMatrix4(cam.matrixWorld); held.quaternion.copy(cam.quaternion); held.rotateX(Math.PI / 2); held.rotateY(.035);
+    sheet.position.lerpVectors(noteAt.position, held.position, k); sheet.position.y += Math.sin(k * Math.PI) * .25; sheet.quaternion.slerpQuaternions(noteAt.quaternion, held.quaternion, k); sheet.scale.lerpVectors(noteAt.scale, held.scale, k);
+    noteM.emissiveIntensity = mixN(.62, .12, day) * k + (tall ? mixN(.4, .1, day) : .05) * (1 - k);   // on phones it stands with its back to the lamp
+    if (lift !== was) { sheet.castShadow = lift < .4; R.shadowMap.needsUpdate = true; }
+    // the button follows it
+    const show = atTop() && phase !== "load" && phase !== "fly" && root.classList.contains("has-desk"); if (noteBtn.hidden === show) noteBtn.hidden = !show; if (!show) return;
+    sheet.updateMatrixWorld(true); const xs = [], ys = []; for (const a of [-.5, .5]) for (const b of [-.5, .5]) { sheet.localToWorld(v.set(a * NOTE, 0, b * NOTE)).project(cam); xs.push((v.x + 1) * W / 2); ys.push((1 - v.y) * H / 2); }
+    const hero = noteBtn.offsetParent.getBoundingClientRect(), box = [Math.min(...xs) - hero.left, Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)].map(n => Math.round(n)), key = box.join(); if (key !== noteKey) { noteKey = key; noteBtn.style.cssText = `left:0;top:0;transform:translate(${box[0]}px,${box[1]}px);width:${box[2]}px;height:${box[3]}px`; }
+  };
+  { drawTodo(); noteBtn.setAttribute("aria-label", noteText());
+    let tries = 0; const getFont = () => document.fonts && document.fonts.load('700 100px Caveat').then(f => { if (f.length) { drawTodo(); dirty = true; } else if (tries++ < 14) setTimeout(getFont, 600); }, () => {}); getFont();
+    noteBtn.addEventListener("click", () => hold(!lifted));
+    addEventListener("keydown", e => { if (e.key === "Escape") hold(false); }); addEventListener("pointerdown", e => { if (lifted && !noteBtn.contains(e.target)) hold(false); }, { passive: true });
+    let theme = root.dataset.theme; new MutationObserver(() => { if (root.dataset.theme !== theme) { theme = root.dataset.theme; tick("lamp"); } }).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+    addEventListener("scroll", () => { if (scrollY > innerHeight * .5) tick("scroll"); }, { passive: true }); }
+
+  /* ---------- layout: wide and upright screens ---------- */
+  let quality = Math.min(devicePixelRatio || 1, 1.5);
+  const base = new Vector3(), look = new Vector3(), mouseAt = new Vector3();
   let fgAt = [0, 0, 0, 0];
   const layout = () => {
     W = innerWidth; H = cv.clientHeight || innerHeight; const asp = W / H; tall = asp < 1;
@@ -702,10 +751,10 @@ function start() {
     room.scale.y = tall ? 1.55 : 1; outside.position.y = tall ? 1.1 : 0;
     if (tall) {
       const d = Math.max(7.5, 1.72 / (tan * asp)); base.set(0, 3.1, d); look.set(0, 1.62, 0);
-      put(mon, 0, 0, 0); put(kb, -.18, .044, 1.72, .03); put(pad, -.18 + KBW / 4 + PAD.w / 2, 0, 1.79); put(mouse, 1.17, 0, 1.78, .2); mouseAt.copy(mouse.position); put(mug, 1.2, 0, .45, -.5); put(lamp, -2.5, 0, .5); put(cradle, -1.16, 0, .5, .25); cradle.scale.setScalar(.62); put(pile, 2.4, 0, -.3);
+      put(mon, 0, 0, 0); put(kb, -.18, .044, 1.72, .03); put(pad, -.18 + KBW / 4 + PAD.w / 2, 0, 1.79); put(mouse, 1.17, 0, 1.78, .2); mouseAt.copy(mouse.position); put(mug, 1.2, 0, .45, -.5); put(lamp, -2.5, 0, .5); put(pile, 2.4, 0, -.3); prop(-.72, 3.62, .14, .78);
     } else {
       base.set(.1, 2.2, 6.05 * Math.max(1, 1.62 / asp)); look.set(.1, 1.3, 0);
-      put(mon, 0, 0, 0); put(kb, -.08, .044, .7, .03); put(pad, -.08 + KBW / 4 + PAD.w / 2, 0, .8); put(mouse, 1.33, 0, .78, .3); mouseAt.copy(mouse.position); put(mug, 1.84, 0, .02, -.3); put(lamp, -2.12, 0, .3); put(cradle, 2.32, 0, .72, -.25); cradle.scale.setScalar(.84); put(pile, 2.78, 0, -.6, -.1);
+      put(mon, 0, 0, 0); put(kb, -.08, .044, .7, .03); put(pad, -.08 + KBW / 4 + PAD.w / 2, 0, .8); put(mouse, 1.33, 0, .78, .3); mouseAt.copy(mouse.position); put(mug, 1.84, 0, .02, -.3); put(lamp, -2.12, 0, .3); put(pile, 2.78, 0, -.6, -.1); prop(-1.56, .92, .2, .9);
     }
     lamp.updateMatrixWorld(true); head.localToWorld(bulb.position.set(0, -.2, 0)); bulb.target.position.set(tall ? -.2 : -.35, 0, .9);
     // phones: the light stays where it was, but the lamp itself stands behind the monitor, so its chain is in view
@@ -714,7 +763,7 @@ function start() {
     glow.position.set(mon.position.x, 1.2, 1);
     // leaves hang in two corners, whatever the screen's shape
     const z = 1.6, hh = z * tan, hw = hh * asp, s = tall ? .62 : .72;
-    fg[0].position.set(-hw - .05, -hh - .1, -z); fg[0].scale.set(s, s, 1); fg[1].position.set(hw + .05, hh + .08, -z); fg[1].scale.set(-s * .85, -s * .85, 1); fgAt = [-hw - .05, -hh - .1, hw + .05, hh + .08];
+    fg[0].position.set(-hw - .05, -hh - .1, -z); fg[0].scale.set(s * .74, s * .74, 1); fg[1].position.set(hw + .05, hh + .08, -z); fg[1].scale.set(-s * .85, -s * .85, 1); fgAt = [-hw - .05, -hh - .1, hw + .05, hh + .08];
     R.shadowMap.needsUpdate = true; dirty = true;
   };
 
@@ -769,15 +818,13 @@ function start() {
     for (let i = 0; i < press.length; i++) if (press[i] > 0) press[i] = Math.max(0, press[i] - dt * 6);
     // the desk mouse nudges along with the visitor's own, and its lights breathe
     mouse.position.set(mouseAt.x + ax * .035, PAD.h, mouseAt.z + ay * .03); wheel.rotation.x = Math.sin(t * .7) * 1.2 * sway; bodyM.emissiveIntensity = mixN(1.5, 1.2, day) * (.86 + .14 * Math.sin(t * 1.8) * sway);
-    // cradle: the end balls take turns swinging out
-    const sw = Math.sin(t * 3.6) * .62 * sway; balls[0].rotation.z = Math.min(0, -sw) ; balls[4].rotation.z = Math.max(0, -sw);
     leaves.forEach(([g, r, i]) => { g.rotation.z = r + Math.sin(t * .9 + i) * .025 * sway; });
     // moving in, the leaves sweep out past the edges of the view
     const past = 1 + 1.5 * smooth(p / .6); fg[0].position.x = fgAt[0] * past; fg[0].position.y = fgAt[1] * past; fg[1].position.x = fgAt[2] * past; fg[1].position.y = fgAt[3] * past;
     fg[0].rotation.z = Math.sin(t * .6) * .035 * sway; fg[1].rotation.z = Math.sin(t * .5 + 2) * .03 * sway;
     steam.quaternion.copy(cam.quaternion); if (mug.rotation.y) steam.rotation.y -= mug.rotation.y;
     beam.material.uniforms.uShow.value = lit * (1 - smooth(p / .4));   // gone before the camera reaches the screen
-    deploying(dt); drawScreen(t, p); aim(p); if (p < .05) holdPull();
+    deploying(dt); drawScreen(t, p); aim(p); moveNote(dt); if (p < .05) holdPull();
   };
   // the picture behind the glass, for the water to bend: only the outdoors, small, every other frame, and only at night
   const behind = new WebGLRenderTarget(16, 16, { type: HalfFloatType }), glass = room.userData.glass; glass.material.uniforms.uBack.value = behind.texture; let beat = 0;
@@ -796,7 +843,7 @@ function start() {
   keep();
   new MutationObserver(() => { readCss(); dirty = true; }).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
   let lost = false;
-  cv.addEventListener("webglcontextlost", () => { lost = true; go.hidden = true; pull.style.transform = ""; if (flight >= 0) { flight = -1; root.classList.remove("entering"); dispatchEvent(new Event("scroll")); } root.classList.remove("has-desk"); cv.remove(); h1.style.left = h1.style.top = h1.style.width = h1.style.height = h1.style.fontSize = ""; });
+  cv.addEventListener("webglcontextlost", () => { lost = true; go.hidden = noteBtn.hidden = true; pull.style.transform = ""; if (flight >= 0) { flight = -1; root.classList.remove("entering"); dispatchEvent(new Event("scroll")); } root.classList.remove("has-desk"); cv.remove(); h1.style.left = h1.style.top = h1.style.width = h1.style.height = h1.style.fontSize = ""; });
 
   // a cover hides the page while this loads: the name starts typing when it lifts
   if (root.classList.contains("agents-intro")) { addEventListener("agents:pasted", () => { live = true; }, { once: true }); setTimeout(() => { live = true; }, 7000); } else live = true;
@@ -804,7 +851,7 @@ function start() {
   if (matchMedia("(hover: hover) and (pointer: fine)").matches && !still) {
     addEventListener("pointermove", e => { mx = e.clientX / innerWidth * 2 - 1; my = e.clientY / innerHeight * 2 - 1; }, { passive: true });
     document.addEventListener("pointerleave", () => { mx = my = 0; });
-  } else if (!still) addEventListener("deviceorientation", e => { if (e.gamma == null) return; mx = Math.max(-1, Math.min(1, e.gamma / 28)); });
+  } else if (!still) addEventListener("deviceorientation", e => { if (e.gamma == null) return; if (Math.abs(e.gamma) > 14) tick("look"); mx = Math.max(-1, Math.min(1, e.gamma / 28)); });
   // iPhones only share motion after a tap allows it, so a small button asks. If it was already allowed this visit, the button never shows
   const DO = window.DeviceOrientationEvent, ask = $("#tiltAsk");
   if (!still && ask && DO && !matchMedia("(hover: hover) and (pointer: fine)").matches && typeof DO.requestPermission === "function") {
